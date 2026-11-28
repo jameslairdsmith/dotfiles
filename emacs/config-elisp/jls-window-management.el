@@ -1121,7 +1121,9 @@ Deactivate it when another window is selected, including with the mouse."
   "m"
   #'jls/activate-move-buffer-map
   "n"
-  #'rename-buffer)
+  #'rename-buffer
+  "x"
+  #'kill-current-buffer)
 
 (defvar-keymap jls/leader-map
   "b"
