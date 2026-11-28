@@ -44,6 +44,7 @@
   '(:long
     ("evil"
      "major-mode"
+     "window-role"
      "shrink-path"
      "project"
      "vcs"
@@ -52,13 +53,24 @@
      "buffer-position"
      "buffer-size")
     :short
-    ("evil" "buffer-name" "flymake" "font-scale" "buffer-position")))
+    ("evil"
+     "buffer-name"
+     "window-role"
+     "flymake"
+     "font-scale"
+     "buffer-position")))
  (mini-echo-buffer-status-style 'both)
  (mini-echo-separator "  ")
  :custom-face
  (mini-echo-minibuffer-window ((t (:inherit default))))
  (mini-echo-major-mode ((t (:inherit mode-line-emphasis :weight bold))))
  :config
+ (mini-echo-define-segment "window-role"
+   "Display whether the selected window is a main or side window."
+   :fetch
+   (if-let ((side (window-parameter (selected-window) 'window-side)))
+       (format "Side:%s" side)
+     "Main"))
  (mini-echo-define-segment "font-scale"
    "Display the default font height relative to its configured size."
    :fetch
