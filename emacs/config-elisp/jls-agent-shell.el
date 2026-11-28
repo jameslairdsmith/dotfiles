@@ -16,6 +16,15 @@
   (agent-shell-viewport-edit-mode . evil-local-mode)
   (agent-shell-viewport-view-mode . evil-local-mode))
  :config
+ ;; Work around an agent-shell/shell-maker mode-generation regression.  The
+ ;; generated mode treats its keymap as a function, and RET falls through to
+ ;; `comint-send-input' rather than submitting through shell-maker.
+ (define-derived-mode
+  agent-shell-mode comint-mode "agent" "Major mode for Agent Shell.")
+ (keymap-set agent-shell-mode-map "RET" #'shell-maker-submit)
+ (keymap-set agent-shell-mode-map "<return>" #'shell-maker-submit)
+ (keymap-set agent-shell-mode-map "S-<return>" #'newline)
+
  (require 'agent-shell-pi)
  (setq agent-shell-pi-acp-command '("pi-acp")))
 
