@@ -43,12 +43,31 @@ the planned build-out, then enhancements and ideas.
         more broadly later.
   - [ ] Put the configuration in a new lexical-binding module,
         `emacs/config-elisp/jls-editing-nix.el`, loaded by the `full` profile.
-- [ ] **R / ESS** — minimal `ess-r-mode` editing support is in place. Port
-      the rest of the old setup: `company` (script-only), `company-R-args`,
-      `ess-rdired` on a key, the `display-buffer-alist` window layout for
-      `*R*`/`*R Dired*`/`*Help*`, and disable `ess-use-flymake`. Wire the R
-      binary from `r.nix` the Nix way (inject its store path via `nix-paths.el`
-      rather than relying on PATH).
+- [ ] **R / ESS** — complete the remaining R editing setup:
+  - [ ] Port the wanted parts of the old setup: `company` (script-only),
+        `company-R-args`, `ess-rdired` on a key, and the
+        `display-buffer-alist` layout for `*R*`/`*R Dired*`/`*Help*`.
+  - [ ] Wire the R binary from `r.nix` the Nix way by injecting its store path
+        through `nix-paths.el`, rather than relying on `PATH`.
+  - [ ] Replace ESS's implicit `lintr`/Flymake path with Jarl diagnostics using
+        the full R language server stack: Jarl → R `languageserver` → Eglot →
+        Flymake. Retain `languageserver` for R completion, documentation and
+        navigation rather than using `jarl server` as Eglot's sole server.
+    - [ ] Add a recent Jarl executable through Nix and inject its absolute store
+          path where needed. Pinned Nixpkgs currently provides Jarl 0.5.0.
+    - [ ] Update or override R `languageserver` from the currently pinned 0.3.18
+          to at least 0.3.21, which introduced the Jarl diagnostics backend.
+    - [ ] Configure `languageserver.diagnostics_backend` as `"jarl"`, start
+          Eglot automatically in `ess-r-mode`, and disable `ess-use-flymake` so
+          ESS does not run a duplicate `lintr` backend.
+    - [ ] Keep automatic fixes explicit at first: use `jarl check . --fix`, then
+          Air for formatting and inspect the Git diff. The `languageserver`
+          Jarl adapter currently forwards diagnostics but not Jarl's native LSP
+          fix and suppression code actions.
+    - [ ] Do not add a custom Jarl Flymake backend initially. Revisit direct
+          `jarl server` or a separate asynchronous CLI backend only if native
+          editor code actions become more valuable than the simpler single
+          `languageserver` connection.
 - [x] **Magit** — added via Nix `extraPackages` and configured.
 - [ ] **Org mode** — minimal config for notes/capture. (Decided against the old
       literate/`org-transclusion` tangling workflow.)

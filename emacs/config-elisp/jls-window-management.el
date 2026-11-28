@@ -1119,7 +1119,9 @@ Deactivate it when another window is selected, including with the mouse."
   "f"
   #'jls/treefmt-buffer
   "m"
-  #'jls/activate-move-buffer-map)
+  #'jls/activate-move-buffer-map
+  "n"
+  #'rename-buffer)
 
 (defvar-keymap jls/leader-map
   "b"
@@ -1217,6 +1219,8 @@ Deactivate it when another window is selected, including with the mouse."
   "format"
   "SPC b m"
   "move"
+  "SPC b n"
+  "rename"
   "SPC p"
   "project"
   "SPC p /"
