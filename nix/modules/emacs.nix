@@ -151,11 +151,19 @@ in
     '')
     (pkgs.writeShellScriptBin "pimacs" ''
       export JLS_EMACS_PROFILE=agent-shell
+      export JLS_PIMACS_CWD="$PWD"
       exec ${config.programs.emacs.finalPackage}/bin/emacsclient \
         --socket-name=agent-shell \
         --alternate-editor="" \
         --tty \
-        --eval '(agent-shell-pi-start-agent)'
+        --eval '
+          (let ((client-directory (getenv "JLS_PIMACS_CWD")))
+            (when (and client-directory
+                       (file-in-directory-p default-directory
+                                            temporary-file-directory))
+              (setq default-directory
+                    (file-name-as-directory client-directory)))
+            (agent-shell-pi-start-agent))'
     '')
   ];
 
