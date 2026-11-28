@@ -143,6 +143,15 @@ the planned build-out, then enhancements and ideas.
       `t` (both default to `nil`). Currently the dashboard runs icon-free.
 - [ ] **Treemacs extensions** — investigate further optional Treemacs
       extensions and built-in modes.
+- [ ] **Persistent files and buffers navigator** — explore a file-tree-like
+      sidebar for related Emacs objects. Prefer retaining Treemacs for
+      workspace-scoped project files and adding `ibuffer-sidebar` for open
+      buffers, filtered with `tabspaces--local-buffer-p`; compare placing them
+      on opposite sides, stacking them, or toggling both views in the same
+      location. Also evaluate `dired-sidebar` + `ibuffer-sidebar` as a more
+      Emacs-native pairing and `sidebar.el` as a single pane that switches
+      between files and buffers. A permanent Consult/Vertico session is not the
+      goal because completion sessions necessarily exit after selection.
 - [ ] **Treemacs refresh** — verify that the default
       `treemacs-filewatch-mode` keeps the tree current on macOS. Consider a
       shorter `treemacs-file-event-delay`; add a periodic idle refresh only if
