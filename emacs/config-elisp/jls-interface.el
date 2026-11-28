@@ -113,7 +113,10 @@
  vertico-buffer
  :ensure nil
  :after vertico
- :commands vertico-buffer-mode)
+ :commands vertico-buffer-mode
+ :custom
+ (vertico-buffer-display-action
+  '(jls/display-buffer-prefer-right)))
 
 (defun jls/vertico-buffer-tab-name (buffer &optional buffers)
   "Name Vertico's minibuffer BUFFER like its prompt in the tab line.
@@ -203,11 +206,7 @@ run.  ALIST is the action alist supplied by `display-buffer'."
       . (display-buffer-in-side-window
          (side . right)
          (window-width . 54))))
-    (consult-line
-     buffer
-     (:not posframe)
-     (vertico-buffer-display-action
-      . (jls/display-buffer-prefer-right)))
+    (consult-line buffer (:not posframe))
     (jls/consult-grep-project buffer (:not posframe))))
  :config (vertico-multiform-mode 1))
 
