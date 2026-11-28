@@ -42,6 +42,8 @@
                   "treemacs-peek-mode" (&optional restore-window))
 (declare-function treemacs-add-and-display-current-project-exclusively
                   "treemacs" ())
+(declare-function treemacs-define-doubleclick-action
+                  "treemacs-mouse-interface" (state action))
 
 (defvar evil-state)
 (defvar popper-popup-status)
@@ -431,6 +433,11 @@ Do not register files opened only for previewing with Recentf."
  (treemacs-position 'left)
  (treemacs-width-is-initially-locked nil)
  :config
+ ;; Make mouse visits follow the same next-window policy as `RET' rather than
+ ;; opening files in the most recently used window.
+ (dolist (state '(file-node-open file-node-closed))
+   (treemacs-define-doubleclick-action
+    state #'treemacs-visit-node-default))
  (with-eval-after-load 'treemacs-peek-mode
    (advice-add
     #'treemacs--setup-peek-buffer
