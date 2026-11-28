@@ -306,11 +306,99 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   (unless jls/agent-shell-resuming-session
     (apply display-options args)))
 
+(defun jls/agent-shell-hide-command-fragment
+    (update-fragment &rest args)
+  "Call UPDATE-FRAGMENT with ARGS unless it lists slash commands."
+  (unless (equal
+           (plist-get args :block-id) "available_commands_update")
+    (apply update-fragment args)))
+
+(defun jls/agent-shell-local-command-exit ()
+  "Close the current Agent Shell buffer and its ACP client."
+  (let ((kill-buffer-query-functions
+         (remq
+          #'shell-maker-kill-buffer-query
+          kill-buffer-query-functions)))
+    (kill-current-buffer)))
+
+(defun jls/agent-shell-clear-active-input ()
+  "Delete the current Agent Shell input without submitting it."
+  (when-let* ((process (get-buffer-process (current-buffer)))
+              (input-start (marker-position (process-mark process))))
+    (delete-region input-start (point-max))))
+
+(defun jls/agent-shell-local-command-resume ()
+  "Open Pi's Agent Shell session-selection menu."
+  (jls/agent-shell-clear-active-input)
+  (agent-shell-pi-start-agent))
+
+(defun jls/agent-shell-handle-local-command (submit &rest args)
+  "Handle local commands or call SUBMIT with ARGS."
+  (let* ((explicit-input (plist-get args :input))
+         (process (get-buffer-process (current-buffer)))
+         (input-start
+          (and process (marker-position (process-mark process))))
+         (input
+          (or explicit-input
+              (and input-start
+                   (buffer-substring-no-properties
+                    input-start (point-max))))))
+    (pcase (and input (string-trim input))
+      ("/exit" (jls/agent-shell-local-command-exit))
+      ("/resume" (jls/agent-shell-local-command-resume))
+      (_ (apply submit args)))))
+
+(defun jls/agent-shell-slash-command-completion ()
+  "Complete Pi and local commands at the start of the active input."
+  (when-let* ((process (get-buffer-process (current-buffer)))
+              (input-start (marker-position (process-mark process)))
+              ((<= input-start (point)))
+              (input
+               (buffer-substring-no-properties input-start (point)))
+              ((string-match-p "\\`/[^[:space:]]*\\'" input))
+              (commands
+               (map-elt (agent-shell--state) :available-commands)))
+    (let ((candidates
+           (append
+            '(("/exit" . "Close this Agent Shell")
+              ("/resume" . "Open the session-selection menu"))
+            (mapcar
+             (lambda (command)
+               (cons
+                (concat "/" (map-elt command 'name))
+                (map-elt command 'description)))
+             commands))))
+      (list
+       input-start (point) (mapcar #'car candidates)
+       :annotation-function
+       (lambda (candidate)
+         (when-let ((description (cdr (assoc candidate candidates))))
+           (concat "  " description)))
+       :exclusive 'no))))
+
+(defun jls/agent-shell-submit-or-complete ()
+  "Accept an active Corfu candidate, otherwise submit Agent Shell input."
+  (interactive)
+  (if (and (bound-and-true-p corfu-mode)
+           (boundp 'corfu--candidates)
+           corfu--candidates)
+      (corfu-complete)
+    (shell-maker-submit)))
+
 (defun jls/agent-shell-set-up-buffer ()
   "Set up prompt borders and Evil transitions in Agent Shell."
   (setq-local jls/agent-shell-input-borders-enabled t)
   (face-remap-add-relative
    'comint-highlight-input 'jls/agent-shell-user-input)
+  (add-hook 'completion-at-point-functions
+            #'jls/agent-shell-slash-command-completion
+            nil
+            t)
+  (setq-local
+   corfu-auto t
+   corfu-auto-delay 0.05
+   corfu-auto-prefix 1)
+  (corfu-mode 1)
   ;; Evil Collection's Comint integration maps Return to `newline'.  Keep
   ;; multiline input on Shift-Return and submit ordinary Return instead.
   (when (fboundp 'evil-define-key)
@@ -318,11 +406,11 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
      'insert
      agent-shell-mode-map
      (kbd "RET")
-     #'shell-maker-submit
+     #'jls/agent-shell-submit-or-complete
      (kbd "<return>")
-     #'shell-maker-submit
+     #'jls/agent-shell-submit-or-complete
      (kbd "C-m")
-     #'shell-maker-submit))
+     #'jls/agent-shell-submit-or-complete))
   (add-hook
    'after-change-functions #'jls/agent-shell-follow-active-input
    nil t)
@@ -373,14 +461,22 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
  ;; `comint-send-input' rather than submitting through shell-maker.
  (define-derived-mode
   agent-shell-mode comint-mode "agent" "Major mode for Agent Shell.")
- (keymap-set agent-shell-mode-map "RET" #'shell-maker-submit)
- (keymap-set agent-shell-mode-map "<return>" #'shell-maker-submit)
+ (keymap-set
+  agent-shell-mode-map "RET" #'jls/agent-shell-submit-or-complete)
+ (keymap-set
+  agent-shell-mode-map
+  "<return>"
+  #'jls/agent-shell-submit-or-complete)
  (keymap-set agent-shell-mode-map "S-<return>" #'newline)
 
  (require 'agent-shell-pi)
  (advice-add
   #'agent-shell-pi-make-agent-config
   :filter-return #'jls/agent-shell-configure-bordered-prompt)
+ (advice-add
+  #'shell-maker-submit
+  :around #'jls/agent-shell-handle-local-command
+  '((depth . -100)))
  (advice-add
   #'shell-maker-submit
   :before #'jls/agent-shell-finish-active-input)
@@ -390,6 +486,9 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
  (advice-add
   #'agent-shell--display-session-options
   :around #'jls/agent-shell-hide-options-when-resuming)
+ (advice-add
+  #'agent-shell--update-fragment
+  :around #'jls/agent-shell-hide-command-fragment)
  ;; shell-maker has its own output filter and does not run
  ;; `comint-output-filter-functions'.
  (advice-add
@@ -402,6 +501,19 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   agent-shell-cwd-function #'jls/agent-shell-cwd
   agent-shell-pi-acp-command '("pi-acp")
   agent-shell-session-restore-verbosity 'full))
+
+(use-package
+ corfu
+ :ensure nil
+ :demand t
+ :bind
+ (:map
+  corfu-map
+  ("RET" . nil)
+  ("<return>" . nil)
+  ("C-m" . nil)
+  ("TAB" . corfu-complete)
+  ([tab] . corfu-complete)))
 
 (use-package
  evil-collection
