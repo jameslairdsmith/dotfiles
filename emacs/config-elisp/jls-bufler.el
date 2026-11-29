@@ -8,6 +8,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'eieio)
 (require 'jls-projects)
 (require 'nerd-icons)
 (require 'seq)
@@ -15,12 +16,12 @@
 (declare-function bufler-group "bufler" (type &rest args))
 (declare-function bufler-list "bufler" (&optional arg))
 (declare-function bufler-list-buffer-kill "bufler" (&rest arguments))
-(declare-function bufler-list-buffer-peek "bufler" (&rest arguments))
 (declare-function bufler-list-buffer-save "bufler" (&rest arguments))
 (declare-function evil-collection-define-key "evil-collection"
                   (states keymaps &rest bindings))
 (declare-function evil-collection-init "evil-collection"
                   (&optional modes))
+(declare-function magit-current-section "magit-section" ())
 (declare-function magit-section-toggle "magit-section"
                   (&optional hide))
 (declare-function nerd-icons-icon-for-buffer "nerd-icons"
@@ -52,6 +53,139 @@
 
 (defvar jls/bufler-auto-refreshing-p nil
   "Whether an automatic project Bufler refresh is in progress.")
+
+(defvar jls/bufler-preview-mode)
+
+(defvar-local jls/bufler-preview-window-state nil
+  "Saved window state replaced by the current temporary preview.")
+
+(defvar-local jls/bufler-preview-target nil
+  "Buffer row most recently handled by Bufler preview mode.")
+
+(defun jls/bufler-buffer-at-point ()
+  "Return the Bufler buffer represented by the section at point."
+  (when-let ((section (magit-current-section)))
+    (let ((value (oref section value)))
+      (and (bufferp value) value))))
+
+(defun jls/bufler-find-preview-window ()
+  "Return a suitable ordinary window for a temporary Bufler preview."
+  (seq-find
+   (lambda (window)
+     (and (not (eq window (selected-window)))
+          (not (window-parameter window 'window-side))
+          (not (window-dedicated-p window))))
+   (window-list nil 'no-minibuffer)))
+
+(defun jls/bufler-save-preview-window-state (window)
+  "Save WINDOW's state before displaying a temporary Bufler preview."
+  (list
+   :window window
+   :buffer (window-buffer window)
+   :point (window-point window)
+   :start (window-start window)
+   :hscroll (window-hscroll window)
+   :vscroll (window-vscroll window)
+   :previous (copy-tree (window-prev-buffers window))
+   :next (copy-sequence (window-next-buffers window))
+   :tabs (copy-sequence (window-parameter window 'tab-line-buffers))
+   :dedicated (window-dedicated-p window)))
+
+(defun jls/bufler-restore-preview-window ()
+  "Restore the window replaced by the current temporary Bufler preview."
+  (when-let* ((state jls/bufler-preview-window-state)
+              (window (plist-get state :window))
+              ((window-live-p window)))
+    (let* ((saved-buffer (plist-get state :buffer))
+           (buffer
+            (if (buffer-live-p saved-buffer)
+                saved-buffer
+              (other-buffer (window-buffer window) t)))
+           (dedicated (plist-get state :dedicated)))
+      (set-window-dedicated-p window nil)
+      (set-window-buffer window buffer)
+      (set-window-prev-buffers window (plist-get state :previous))
+      (set-window-next-buffers window (plist-get state :next))
+      (set-window-parameter
+       window 'tab-line-buffers (plist-get state :tabs))
+      (set-window-parameter window 'tab-line-cache nil)
+      (when (eq buffer saved-buffer)
+        (set-window-point window (plist-get state :point))
+        (set-window-start window (plist-get state :start) t)
+        (set-window-hscroll window (plist-get state :hscroll))
+        (set-window-vscroll window (plist-get state :vscroll)))
+      (set-window-dedicated-p window dedicated)))
+  (setq
+   jls/bufler-preview-window-state nil
+   jls/bufler-preview-target nil)
+  (force-mode-line-update t))
+
+(defun jls/bufler-preview-update ()
+  "Update the temporary preview to match the Bufler row at point."
+  (when jls/bufler-preview-mode
+    (let ((target (jls/bufler-buffer-at-point)))
+      (unless (eq target jls/bufler-preview-target)
+        (jls/bufler-restore-preview-window)
+        (setq jls/bufler-preview-target target)
+        (when (and target (not (get-buffer-window target)))
+          (if-let ((window (jls/bufler-find-preview-window)))
+              (let ((dedicated (window-dedicated-p window)))
+                (setq jls/bufler-preview-window-state
+                      (jls/bufler-save-preview-window-state window))
+                (set-window-dedicated-p window nil)
+                (set-window-buffer window target)
+                (set-window-dedicated-p window dedicated))
+            (setq jls/bufler-preview-target nil)
+            (message
+             "There is no ordinary window available for preview")))))))
+
+(defun jls/bufler-preview-finish (&optional keep-preview)
+  "Disable Bufler preview mode, restoring unless KEEP-PREVIEW is non-nil."
+  (when jls/bufler-preview-mode
+    (when keep-preview
+      (setq
+       jls/bufler-preview-window-state nil
+       jls/bufler-preview-target nil))
+    (jls/bufler-preview-mode -1)))
+
+(defun jls/bufler-preview-cleanup-unselected (&rest _arguments)
+  "Finish previews belonging to Bufler buffers no longer selected or shown."
+  (dolist (buffer (buffer-list))
+    (when (buffer-local-value 'jls/bufler-preview-mode buffer)
+      (with-current-buffer buffer
+        (unless (eq (window-buffer (selected-window)) buffer)
+          (let* ((state jls/bufler-preview-window-state)
+                 (preview-window
+                  (and state (plist-get state :window)))
+                 (keep-preview
+                  (and (window-live-p preview-window)
+                       (eq (selected-window) preview-window)
+                       (eq
+                        (window-buffer preview-window)
+                        jls/bufler-preview-target))))
+            (jls/bufler-preview-finish keep-preview)))))))
+
+(defun jls/bufler-preview-kill-buffer ()
+  "Restore a temporary preview before killing its Bufler buffer."
+  (jls/bufler-preview-mode -1))
+
+(define-minor-mode jls/bufler-preview-mode
+  "Follow point in Bufler with a temporary preview in an ordinary window."
+  :init-value nil
+  :lighter
+  nil
+  (if jls/bufler-preview-mode
+      (progn
+        (add-hook 'post-command-hook #'jls/bufler-preview-update
+                  nil
+                  t)
+        (add-hook 'kill-buffer-hook #'jls/bufler-preview-kill-buffer
+                  nil
+                  t)
+        (jls/bufler-preview-update))
+    (remove-hook 'post-command-hook #'jls/bufler-preview-update t)
+    (remove-hook 'kill-buffer-hook #'jls/bufler-preview-kill-buffer t)
+    (jls/bufler-restore-preview-window)))
 
 (defun jls/bufler-format-icon-column (buffer _depth)
   "Return a coloured Nerd Icon for BUFFER."
@@ -231,6 +365,8 @@
 
 (defun jls/bufler-run-project-command (command)
   "Run Bufler COMMAND, preserving project scope when the list has it."
+  (when jls/bufler-preview-mode
+    (jls/bufler-preview-mode -1))
   (if (not jls/bufler-project-list-p)
       (call-interactively command)
     (let
@@ -357,7 +493,7 @@
   "D"
   #'jls/bufler-kill-project-buffers
   "P"
-  #'bufler-list-buffer-peek
+  #'jls/bufler-preview-mode
   "w"
   #'jls/bufler-save-project-buffers
   "q"
@@ -365,7 +501,13 @@
   "z"
   #'magit-section-toggle)
  (add-hook
-  'buffer-list-update-hook #'jls/bufler-schedule-auto-refresh))
+  'buffer-list-update-hook #'jls/bufler-schedule-auto-refresh)
+ (add-hook
+  'window-buffer-change-functions
+  #'jls/bufler-preview-cleanup-unselected)
+ (add-hook
+  'window-selection-change-functions
+  #'jls/bufler-preview-cleanup-unselected))
 
 (provide 'jls-bufler)
 ;;; jls-bufler.el ends here
