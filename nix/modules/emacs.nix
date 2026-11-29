@@ -90,6 +90,7 @@ in
         treemacs
         treemacs-evil
         treemacs-magit
+        nerd-icons
         treemacs-nerd-icons
         treemacs-tab-bar
         popper

@@ -9,8 +9,10 @@
 
 (require 'cl-lib)
 (require 'jls-projects)
+(require 'nerd-icons)
 (require 'seq)
 
+(declare-function bufler-group "bufler" (type &rest args))
 (declare-function bufler-list "bufler" (&optional arg))
 (declare-function bufler-list-buffer-kill "bufler" (&rest arguments))
 (declare-function bufler-list-buffer-peek "bufler" (&rest arguments))
@@ -21,6 +23,8 @@
                   (&optional modes))
 (declare-function magit-section-toggle "magit-section"
                   (&optional hide))
+(declare-function nerd-icons-icon-for-buffer "nerd-icons"
+                  (&rest arg-overrides))
 (declare-function tab-line-select-tab-buffer "tab-line"
                   (buffer &optional window))
 (declare-function tab-line-tab-name-buffer "tab-line"
@@ -28,7 +32,12 @@
 (declare-function tabspaces--current-tab-name "tabspaces")
 (declare-function tabspaces--local-buffer-p "tabspaces" (buffer))
 
+(defvar bufler-buffer-mode-annotate-preds)
+(defvar bufler-column-format-fns)
+(defvar bufler-column-name-modified-buffer-sigil)
 (defvar bufler-filter-buffer-fns)
+(defvar bufler-groups)
+(defvar bufler-indent-per-level)
 (defvar bufler-list-display-buffer-action)
 (defvar bufler-use-cache)
 
@@ -43,6 +52,52 @@
 
 (defvar jls/bufler-auto-refreshing-p nil
   "Whether an automatic project Bufler refresh is in progress.")
+
+(defun jls/bufler-format-icon-column (buffer _depth)
+  "Return a coloured Nerd Icon for BUFFER."
+  (with-current-buffer buffer
+    (or (nerd-icons-icon-for-buffer :height 0.9 :v-adjust -0.05) "")))
+
+(defun jls/bufler-format-name-column (buffer depth)
+  "Return BUFFER's name indented for Bufler group DEPTH."
+  (let* ((indentation
+          (make-string (* bufler-indent-per-level depth) ?\s))
+         (mode-annotation
+          (when (cl-some
+                 (lambda (predicate)
+                   (funcall predicate buffer))
+                 bufler-buffer-mode-annotate-preds)
+            (propertize (concat
+                         (string-remove-suffix
+                          "-mode"
+                          (symbol-name
+                           (buffer-local-value 'major-mode buffer)))
+                         " ")
+                        'face 'bufler-mode)))
+         (buffer-face
+          (if (buffer-file-name buffer)
+              'bufler-buffer
+            'bufler-buffer-special))
+         (name (propertize (buffer-name buffer) 'face buffer-face))
+         (modified
+          (when (and (buffer-file-name buffer)
+                     (buffer-modified-p buffer))
+            (propertize bufler-column-name-modified-buffer-sigil
+                        'face
+                        'font-lock-warning-face))))
+    (concat indentation mode-annotation name modified)))
+
+(defun jls/bufler-register-columns ()
+  "Register the icon and styled name columns used by the sidebar."
+  (setq bufler-column-format-fns
+        (cons
+         (cons "Icon" #'jls/bufler-format-icon-column)
+         (cons
+          (cons "Name" #'jls/bufler-format-name-column)
+          (cl-remove-if
+           (lambda (entry)
+             (member (car entry) '("Icon" "Name")))
+           bufler-column-format-fns)))))
 
 (defun jls/bufler-non-project-buffer-p (buffer)
   "Return non-nil when BUFFER is outside the current Tabspaces project."
@@ -167,6 +222,8 @@
 
 (defun jls/configure-project-sidebar-buffer ()
   "Configure the current buffer to retain the project sidebar tab line."
+  (when (derived-mode-p 'bufler-list-mode)
+    (setq-local header-line-format nil))
   (setq-local tab-line-tab-name-function
               #'jls/project-sidebar-tab-name)
   (setq-local tab-line-tabs-function #'jls/project-sidebar-tabs)
@@ -265,13 +322,21 @@
  :ensure nil
  :demand t
  :custom
- ;; A narrow project navigator only needs the hierarchical buffer names.
- (bufler-columns '("Name"))
+ ;; Keep the narrow layout while adding a coloured file-type icon.
+ (bufler-columns '("Icon" "Name"))
  (bufler-list-switch-buffer-action
   '((display-buffer-use-some-window display-buffer-pop-up-window)
     (inhibit-same-window . t)))
  :hook (bufler-list-mode . evil-local-mode)
  :config
+ ;; Tabspaces already limits this list to one project, so group directly by
+ ;; major mode rather than adding Bufler's redundant project level.
+ (setq bufler-groups (list (bufler-group 'auto-mode)))
+ (jls/bufler-register-columns)
+ (set-face-attribute 'bufler-buffer nil :inherit 'treemacs-file-face)
+ (set-face-attribute 'bufler-buffer-special nil
+                     :inherit 'font-lock-comment-face
+                     :slant 'italic)
  (evil-collection-init 'bufler)
  (keymap-set bufler-list-mode-map "q" #'ignore)
  (add-to-list
