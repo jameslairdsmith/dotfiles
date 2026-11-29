@@ -19,6 +19,7 @@
 (declare-function consult--file-state "consult")
 (declare-function consult--read "consult" (table &rest options))
 (declare-function evil-treemacs-state "treemacs-evil" ())
+(declare-function jls/open-project-bufler-tab "jls-bufler" ())
 (declare-function jls/remove-buffer-from-window-history
                   "jls-window-management" (window buffer))
 (declare-function jls/reset-current-window-buffer-history
@@ -35,7 +36,6 @@
 (declare-function tabspaces--list-tabspaces "tabspaces")
 (declare-function tabspaces--local-buffer-p "tabspaces" (buffer))
 (declare-function tabspaces-open-or-create-project-and-workspace "tabspaces")
-(declare-function tab-line-tabs-fixed-window-buffers "tab-line" ())
 (declare-function treemacs--setup-peek-buffer
                   "treemacs-peek-mode" (path))
 (declare-function treemacs--tear-down-peek-mode
@@ -160,7 +160,7 @@ alphabetically after the recent files."
     (dolist (window (window-list nil 'no-minibuffer))
       (dolist (buffer
                (with-selected-window window
-                 (tab-line-tabs-fixed-window-buffers)))
+                 (funcall tab-line-tabs-function)))
         (unless (memq buffer buffers)
           (push buffer buffers)
           (push (cons buffer window) tabs))))
@@ -491,7 +491,7 @@ Do not register files opened only for previewing with Recentf."
  :config (treemacs-nerd-icons-config))
 
 (defun jls/open-project-dashboard ()
-  "Open Projdash with the current project in Treemacs on its left."
+  "Open Projdash with Treemacs and Bufler tabs on its left."
   (interactive)
   ;; `project-switch-project' exposes the chosen project through a buffer-local
   ;; `project-current-directory-override' while invoking this command.  Resolve
@@ -502,7 +502,8 @@ Do not register files opened only for previewing with Recentf."
     ;; selected so subsequent project setup applies to the main window.
     (save-selected-window
       (let ((default-directory project-root))
-        (treemacs-add-and-display-current-project-exclusively)))))
+        (treemacs-add-and-display-current-project-exclusively)
+        (jls/open-project-bufler-tab)))))
 
 (defun jls/open-project ()
   "Open a known project in a new Tabspaces workspace.

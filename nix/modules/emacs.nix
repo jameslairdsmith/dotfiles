@@ -86,6 +86,7 @@ in
         avy
         tabgo
         tabspaces
+        bufler
         treemacs
         treemacs-evil
         treemacs-magit

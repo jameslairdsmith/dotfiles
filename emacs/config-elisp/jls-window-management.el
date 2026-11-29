@@ -310,6 +310,29 @@
   (dolist (window (window-list frame 'no-minibuffer))
     (jls/set-window-tab-line-visibility window)))
 
+(defun jls/call-with-selected-window-undedicated (function &rest arguments)
+  "Call FUNCTION with ARGUMENTS after temporarily undedicating its window."
+  (let* ((window (selected-window))
+         (dedicated (window-dedicated-p window)))
+    (unwind-protect
+        (progn
+          (set-window-dedicated-p window nil)
+          (apply function arguments))
+      (when (window-live-p window)
+        (set-window-dedicated-p window dedicated)))))
+
+(defun jls/tab-line-select-buffer-in-dedicated-window
+    (function buffer &optional window)
+  "Call tab-selection FUNCTION for BUFFER after undedicating WINDOW."
+  (let* ((window (or window (selected-window)))
+         (dedicated (window-dedicated-p window)))
+    (unwind-protect
+        (progn
+          (set-window-dedicated-p window nil)
+          (funcall function buffer window))
+      (when (window-live-p window)
+        (set-window-dedicated-p window dedicated)))))
+
 (use-package
  tab-line
  :ensure nil
@@ -322,6 +345,17 @@
  (tab-line-switch-cycling t)
  :config
  (global-tab-line-mode 1)
+ ;; Dedicated side windows normally refuse to switch buffers, including their
+ ;; own tab-line buffers.  Relax dedication only while selecting such a tab.
+ (advice-add
+  #'tab-line-select-tab-buffer
+  :around #'jls/tab-line-select-buffer-in-dedicated-window)
+ (advice-add
+  #'tab-line-switch-to-prev-tab
+  :around #'jls/call-with-selected-window-undedicated)
+ (advice-add
+  #'tab-line-switch-to-next-tab
+  :around #'jls/call-with-selected-window-undedicated)
  (add-hook
   'window-state-change-functions
   #'jls/update-frame-tab-line-visibility
@@ -329,7 +363,14 @@
  (dolist (frame (frame-list))
    (jls/update-frame-tab-line-visibility frame)))
 
-(use-package tabgo :ensure nil :demand t)
+(use-package
+ tabgo
+ :ensure nil
+ :demand t
+ :config
+ (advice-add
+  #'tabgo--select-tab-line
+  :around #'jls/call-with-selected-window-undedicated))
 
 (defun jls/tabgo-frame ()
   "Select a tab from any window in the frame using Avy-style hints."
