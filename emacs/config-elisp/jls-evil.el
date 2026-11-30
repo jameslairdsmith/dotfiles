@@ -34,8 +34,9 @@
  :ensure nil
  :after evil
  :demand t
- :hook (messages-buffer-mode . evil-local-mode)
- :config (evil-collection-init 'simple)
+ :hook
+ ((help-mode helpful-mode messages-buffer-mode) . evil-local-mode)
+ :config (evil-collection-init '(simple help helpful))
  ;; `*Messages*' normally exists before its mode hook is configured.
  (when-let ((buffer (get-buffer "*Messages*")))
    (with-current-buffer buffer

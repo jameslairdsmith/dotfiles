@@ -82,6 +82,7 @@ in
         corfu
         consult
         consult-dir
+        helpful
         ace-window
         avy
         tabgo

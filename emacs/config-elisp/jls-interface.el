@@ -110,6 +110,17 @@
 (use-package savehist :ensure nil :init (savehist-mode 1))
 
 (use-package
+ helpful
+ :ensure nil
+ :commands
+ (helpful-at-point
+  helpful-callable
+  helpful-command
+  helpful-key
+  helpful-variable)
+ :custom (helpful-max-buffers 5))
+
+(use-package
  orderless
  :ensure nil
  :custom
