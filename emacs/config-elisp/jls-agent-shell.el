@@ -395,6 +395,30 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
       ("/resume" (jls/agent-shell-local-command-resume))
       (_ (apply submit args)))))
 
+(defun jls/agent-shell-inside-double-quoted-input-p ()
+  "Return non-nil when point is inside double quotes in active input."
+  (when-let* ((process (get-buffer-process (current-buffer)))
+              (input-start (marker-position (process-mark process)))
+              ((<= input-start (point))))
+    (let ((position input-start)
+          (escaped nil)
+          (quoted nil))
+      (while (< position (point))
+        (pcase (char-after position)
+          (?\\ (setq escaped (not escaped)))
+          (?\"
+           (if escaped
+               (setq escaped nil)
+             (setq quoted (not quoted))))
+          (_ (setq escaped nil)))
+        (setq position (1+ position)))
+      quoted)))
+
+(defun jls/agent-shell-ordinary-file-completion-at-point ()
+  "Complete ordinary file paths only inside double-quoted input."
+  (when (jls/agent-shell-inside-double-quoted-input-p)
+    (comint-completion-at-point)))
+
 (defun jls/agent-shell-slash-command-completion ()
   "Complete Pi and local commands at the start of the active input."
   (when-let* ((process (get-buffer-process (current-buffer)))
@@ -423,20 +447,49 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
            (concat "  " description)))
        :exclusive 'no))))
 
+(defun jls/agent-shell-corfu-active-p ()
+  "Return non-nil when Corfu is completing the active input."
+  (and (bound-and-true-p corfu-mode)
+       (bound-and-true-p completion-in-region-mode)
+       (boundp 'corfu--candidates)
+       corfu--candidates))
+
 (defun jls/agent-shell-submit-or-complete ()
   "Accept an active Corfu candidate, otherwise submit Agent Shell input."
   (interactive)
-  (if (and (bound-and-true-p corfu-mode)
-           (boundp 'corfu--candidates)
-           corfu--candidates)
+  (if (jls/agent-shell-corfu-active-p)
       (corfu-complete)
     (shell-maker-submit)))
+
+(defun jls/agent-shell-previous-completion-or-input ()
+  "Select the previous Corfu candidate or previous shell input."
+  (interactive)
+  (if (jls/agent-shell-corfu-active-p)
+      (corfu-previous)
+    (comint-previous-input 1)))
+
+(defun jls/agent-shell-next-completion-or-input ()
+  "Select the next Corfu candidate or next shell input."
+  (interactive)
+  (if (jls/agent-shell-corfu-active-p)
+      (corfu-next)
+    (comint-next-input 1)))
 
 (defun jls/agent-shell-set-up-buffer ()
   "Set up prompt borders and Evil transitions in Agent Shell."
   (setq-local jls/agent-shell-input-borders-enabled t)
   (face-remap-add-relative
    'comint-highlight-input 'jls/agent-shell-user-input)
+  ;; Keep Agent Shell's @file completion unrestricted, but gate Comint's
+  ;; ordinary filesystem completion behind double quotes.
+  (setq-local
+   completion-at-point-functions
+   (mapcar
+    (lambda (completion-function)
+      (if (eq completion-function #'comint-completion-at-point)
+          #'jls/agent-shell-ordinary-file-completion-at-point
+        completion-function))
+    completion-at-point-functions))
   (add-hook 'completion-at-point-functions
             #'jls/agent-shell-slash-command-completion
             nil
@@ -444,7 +497,12 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   (setq-local
    corfu-auto t
    corfu-auto-delay 0.05
-   corfu-auto-prefix 1)
+   corfu-auto-prefix 1
+   corfu-continue-commands
+   (append
+    '(jls/agent-shell-previous-completion-or-input
+      jls/agent-shell-next-completion-or-input)
+    corfu-continue-commands))
   (corfu-mode 1)
   ;; Evil Collection's Comint integration maps Return to `newline'.  Keep
   ;; multiline input on Shift-Return and submit ordinary Return instead.
@@ -457,7 +515,11 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
      (kbd "<return>")
      #'jls/agent-shell-submit-or-complete
      (kbd "C-m")
-     #'jls/agent-shell-submit-or-complete))
+     #'jls/agent-shell-submit-or-complete
+     (kbd "<up>")
+     #'jls/agent-shell-previous-completion-or-input
+     (kbd "<down>")
+     #'jls/agent-shell-next-completion-or-input))
   (add-hook
    'after-change-functions #'jls/agent-shell-follow-active-input
    nil t)
@@ -515,6 +577,14 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   "<return>"
   #'jls/agent-shell-submit-or-complete)
  (keymap-set agent-shell-mode-map "S-<return>" #'newline)
+ (keymap-set
+  agent-shell-mode-map
+  "<up>"
+  #'jls/agent-shell-previous-completion-or-input)
+ (keymap-set
+  agent-shell-mode-map
+  "<down>"
+  #'jls/agent-shell-next-completion-or-input)
 
  (require 'agent-shell-pi)
  (advice-add
