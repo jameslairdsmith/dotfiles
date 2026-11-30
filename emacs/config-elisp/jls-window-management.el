@@ -29,6 +29,8 @@
                   "jls-projects" (&optional buffer))
 (declare-function jls/magit "jls-magit" ())
 (declare-function jls/open-grease "jls-grease" ())
+(declare-function jls/gptel-rename-buffer
+                  "jls-gptel-rename-buffer" ())
 (declare-function jls/treefmt-buffer "jls-formatting" ())
 (declare-function tabgo--select-tab-line "tabgo" (tabline))
 (declare-function popper-cycle "popper" (&optional num))
@@ -1189,6 +1191,12 @@ Deactivate it when another window is selected, including with the mouse."
   "x"
   #'jls/close-current-tab)
 
+(defvar-keymap jls/rename-buffer-map
+  "a"
+  #'jls/gptel-rename-buffer
+  "m"
+  #'rename-buffer)
+
 (defvar-keymap jls/buffer-map
   "/"
   #'consult-line
@@ -1197,7 +1205,7 @@ Deactivate it when another window is selected, including with the mouse."
   "m"
   #'jls/activate-move-buffer-map
   "n"
-  #'rename-buffer
+  jls/rename-buffer-map
   "x"
   #'kill-current-buffer)
 
@@ -1221,6 +1229,7 @@ Deactivate it when another window is selected, including with the mouse."
          (list
           jls/leader-map
           jls/buffer-map
+          jls/rename-buffer-map
           jls/project-map
           jls/project-tab-map
           jls/window-map
@@ -1232,7 +1241,8 @@ Deactivate it when another window is selected, including with the mouse."
           jls/split-below-map
           jls/split-above-map
           jls/side-left-map
-          jls/side-right-map))
+          jls/side-right-map
+          jls/side-help-map))
   (dolist (key '("<escape>" "ESC"))
     (keymap-set map key #'keyboard-quit)))
 
@@ -1299,6 +1309,10 @@ Deactivate it when another window is selected, including with the mouse."
   "move"
   "SPC b n"
   "rename"
+  "SPC b n a"
+  "automatic"
+  "SPC b n m"
+  "manual"
   "SPC p"
   "project"
   "SPC p /"

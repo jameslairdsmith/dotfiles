@@ -23,6 +23,7 @@
      jls-dired
      jls-grease
      jls-magit
+     jls-gptel-rename-buffer
      jls-terminal-input
      jls-terminal-emulators
      jls-agent-shell
