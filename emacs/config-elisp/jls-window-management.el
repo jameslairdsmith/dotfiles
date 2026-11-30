@@ -31,6 +31,7 @@
 (declare-function jls/open-grease "jls-grease" ())
 (declare-function jls/gptel-rename-buffer
                   "jls-gptel-rename-buffer" ())
+(declare-function jls/rename-buffer-manually "jls-core" ())
 (declare-function jls/treefmt-buffer "jls-formatting" ())
 (declare-function tabgo--select-tab-line "tabgo" (tabline))
 (declare-function popper-cycle "popper" (&optional num))
@@ -1275,7 +1276,7 @@ Deactivate it when another window is selected, including with the mouse."
   "a"
   #'jls/gptel-rename-buffer
   "m"
-  #'rename-buffer)
+  #'jls/rename-buffer-manually)
 
 (defvar-keymap jls/buffer-map
   "/"

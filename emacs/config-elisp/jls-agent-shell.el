@@ -7,6 +7,8 @@
 ;;; Code:
 
 (declare-function agent-shell-insert "agent-shell" (&rest arguments))
+(declare-function shell-maker-set-buffer-name
+                  "shell-maker" (buffer new-name))
 
 (defface jls/agent-shell-user-input
   '((((class color) (background dark))
@@ -61,6 +63,14 @@ Interactively, use the current Agent Shell buffer and prompt for the title."
      :submit t
      :no-focus t
      :shell-buffer buffer)))
+
+(defun jls/agent-shell-rename-buffer (name _unique)
+  "Rename the current Agent Shell buffer to NAME through Shell Maker."
+  (shell-maker-set-buffer-name (current-buffer) name))
+
+(defun jls/agent-shell-update-session-title-after-rename ()
+  "Persist the current buffer name as the Pi session title."
+  (jls/agent-shell-set-session-title (current-buffer) (buffer-name)))
 
 (defun jls/agent-shell-cwd ()
   "Return the active workspace's project root with standard fallbacks."
@@ -500,7 +510,13 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
 
 (defun jls/agent-shell-set-up-buffer ()
   "Set up prompt borders and Evil transitions in Agent Shell."
-  (setq-local jls/agent-shell-input-borders-enabled t)
+  (setq-local jls/agent-shell-input-borders-enabled t
+              jls/rename-buffer-function #'jls/agent-shell-rename-buffer)
+  (add-hook
+   'jls/after-rename-buffer-hook
+   #'jls/agent-shell-update-session-title-after-rename
+   nil
+   t)
   (face-remap-add-relative
    'comint-highlight-input 'jls/agent-shell-user-input)
   ;; Keep Agent Shell's @file completion unrestricted, but gate Comint's

@@ -38,7 +38,7 @@
       (if (string-empty-p (or name ""))
           (message "gptel rename failed: Gemini returned an empty name")
         (with-current-buffer buffer
-          (rename-buffer name t))
+          (jls/rename-buffer-to name t))
         (message "Renamed buffer to %s" (buffer-name buffer)))))))
 
 (defun jls/gptel-rename-buffer ()

@@ -49,6 +49,31 @@ Look up `major-mode' in `jls/save-buffer-dispatch'; fall back to plain
 
 (global-set-key (kbd "s-s") #'jls/save-buffer)
 
+(defvar-local jls/rename-buffer-function nil
+  "Optional function used to rename the current buffer.
+The function receives the requested name and whether it must be unique.  A
+major mode can set this when renaming requires additional internal state.")
+
+(defvar-local jls/after-rename-buffer-hook nil
+  "Hook run after a buffer has been renamed through a JLS command.")
+
+(defun jls/rename-buffer-to (name &optional unique)
+  "Rename the current buffer to NAME, making it UNIQUE when requested.
+Use `jls/rename-buffer-function' when the major mode supplies one, then run
+`jls/after-rename-buffer-hook'."
+  (if jls/rename-buffer-function
+      (funcall jls/rename-buffer-function name unique)
+    (rename-buffer name unique))
+  (run-hooks 'jls/after-rename-buffer-hook)
+  (buffer-name))
+
+(defun jls/rename-buffer-manually ()
+  "Rename the current buffer interactively, then run mode-specific actions."
+  (interactive)
+  (call-interactively
+   (or (command-remapping #'rename-buffer) #'rename-buffer))
+  (run-hooks 'jls/after-rename-buffer-hook))
+
 (defun jls/copy-region (begin end)
   "Copy the region from BEGIN to END, including to the macOS clipboard."
   (interactive "r")
