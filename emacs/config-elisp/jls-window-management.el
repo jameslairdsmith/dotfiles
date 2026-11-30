@@ -44,6 +44,7 @@
 (defvar aw-dispatch-alist)
 (defvar aw-ignore-on)
 (defvar aw-make-frame-char)
+(defvar help-window-select)
 (defvar avy-dispatch-alist)
 (defvar avy-keys)
 (defvar consult-source-buffer)
@@ -755,6 +756,63 @@
   (interactive)
   (jls/open-in-side-window 'right #'jls/open-extended-command))
 
+(defun jls/call-help-in-right-side-window (command)
+  "Call interactive help COMMAND and show its output on the right."
+  ;; Prompt before changing windows so defaults such as the symbol at point
+  ;; come from the original buffer.  Vertico, Orderless, and Marginalia still
+  ;; enhance COMMAND's ordinary `completing-read' prompt.
+  (let ((display-buffer-overriding-action
+         '((display-buffer-in-side-window)
+           (side . right)
+           (window-width . 54)))
+        (help-window-select t))
+    (call-interactively command)))
+
+(defun jls/side-helpful-at-point-right ()
+  "Describe the symbol at point with Helpful in a right side window."
+  (interactive)
+  (jls/call-help-in-right-side-window #'helpful-at-point))
+
+(defun jls/side-describe-command-right ()
+  "Choose a command and describe it with Helpful on the right."
+  (interactive)
+  (jls/call-help-in-right-side-window #'helpful-command))
+
+(defun jls/side-describe-face-right ()
+  "Choose a face and describe it in a right side window."
+  (interactive)
+  (jls/call-help-in-right-side-window #'describe-face))
+
+(defun jls/side-describe-function-right ()
+  "Choose a callable and describe it with Helpful on the right."
+  (interactive)
+  (jls/call-help-in-right-side-window #'helpful-callable))
+
+(defun jls/side-describe-key-right ()
+  "Read a key and describe it with Helpful on the right."
+  (interactive)
+  (jls/call-help-in-right-side-window #'helpful-key))
+
+(defun jls/side-describe-mode-right ()
+  "Describe the current modes in a right side window."
+  (interactive)
+  (jls/call-help-in-right-side-window #'describe-mode))
+
+(defun jls/side-describe-package-right ()
+  "Choose a package and describe it in a right side window."
+  (interactive)
+  (jls/call-help-in-right-side-window #'describe-package))
+
+(defun jls/side-describe-symbol-right ()
+  "Choose a symbol and describe it in a right side window."
+  (interactive)
+  (jls/call-help-in-right-side-window #'describe-symbol))
+
+(defun jls/side-describe-variable-right ()
+  "Choose a variable and describe it with Helpful on the right."
+  (interactive)
+  (jls/call-help-in-right-side-window #'helpful-variable))
+
 (defvar-keymap jls/split-left-map
   "a"
   #'jls/split-agent-left
@@ -869,6 +927,26 @@
   #'jls/side-vterm-left
   "x"
   #'jls/side-command-left)
+(defvar-keymap jls/side-help-map
+  "a"
+  #'jls/side-helpful-at-point-right
+  "c"
+  #'jls/side-describe-command-right
+  "F"
+  #'jls/side-describe-face-right
+  "f"
+  #'jls/side-describe-function-right
+  "k"
+  #'jls/side-describe-key-right
+  "m"
+  #'jls/side-describe-mode-right
+  "p"
+  #'jls/side-describe-package-right
+  "s"
+  #'jls/side-describe-symbol-right
+  "v"
+  #'jls/side-describe-variable-right)
+
 (defvar-keymap jls/side-right-map
   "b"
   #'jls/side-project-buffer-right
@@ -882,6 +960,8 @@
   #'jls/side-project-file-right
   "g"
   #'jls/side-grease-right
+  "h"
+  jls/side-help-map
   "m"
   #'jls/side-magit-right
   "t"
@@ -1384,19 +1464,53 @@ Deactivate it when another window is selected, including with the mouse."
             "SPC w A"
             "SPC w o"
             "SPC w O"))
+   ;; The prefix already communicates the destination, so describe only what
+   ;; will be opened rather than repeating "left", "right", and so on for
+   ;; every entry.
    (which-key-add-key-based-replacements
+    (concat prefix " a")
+    "agent"
     (concat prefix " b")
-    "buffer"
+    "project buffer"
+    (concat prefix " B")
+    "any buffer"
     (concat prefix " d")
-    "dired"
+    "Dired"
     (concat prefix " e")
-    "eshell"
+    "Eshell"
+    (concat prefix " f")
+    "project file"
     (concat prefix " g")
-    "grease"
+    "Grease"
+    (concat prefix " h")
+    "help"
+    (concat prefix " m")
+    "Magit"
     (concat prefix " t")
-    "eat"
+    "Eat"
     (concat prefix " v")
-    "vterm")))
+    "Vterm"
+    (concat prefix " x")
+    "run command"))
+ (which-key-add-key-based-replacements
+  "SPC w A h a"
+  "symbol at point"
+  "SPC w A h c"
+  "interactive command"
+  "SPC w A h F"
+  "face"
+  "SPC w A h f"
+  "function or macro"
+  "SPC w A h k"
+  "key binding"
+  "SPC w A h m"
+  "current modes"
+  "SPC w A h p"
+  "package"
+  "SPC w A h s"
+  "symbol"
+  "SPC w A h v"
+  "variable"))
 
 (provide 'jls-window-management)
 ;;; jls-window-management.el ends here

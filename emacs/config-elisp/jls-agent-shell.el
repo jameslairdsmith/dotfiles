@@ -6,6 +6,8 @@
 
 ;;; Code:
 
+(declare-function agent-shell-insert "agent-shell" (&rest arguments))
+
 (defface jls/agent-shell-user-input
   '((((class color) (background dark))
      (:inherit
@@ -38,6 +40,27 @@
 
 (defvar-local jls/agent-shell-adjusting-window-start nil
   "Non-nil while calculating or correcting Agent Shell scrolling.")
+
+(defun jls/agent-shell-set-session-title (buffer title)
+  "Set the persistent Pi session TITLE associated with BUFFER.
+
+Interactively, use the current Agent Shell buffer and prompt for the title."
+  (interactive (list (current-buffer) (read-string "Session title: ")))
+  (unless (buffer-live-p buffer)
+    (user-error "The Agent Shell buffer no longer exists"))
+  (let ((title (string-trim title)))
+    (when (string-empty-p title)
+      (user-error "Session title cannot be empty"))
+    (when (string-match-p "[\r\n]" title)
+      (user-error "Session title must be a single line"))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'agent-shell-mode)
+        (user-error "Not in an Agent Shell buffer")))
+    (agent-shell-insert
+     :text (concat "/name " title)
+     :submit t
+     :no-focus t
+     :shell-buffer buffer)))
 
 (defun jls/agent-shell-cwd ()
   "Return the active workspace's project root with standard fallbacks."
