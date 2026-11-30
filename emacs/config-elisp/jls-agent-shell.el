@@ -474,8 +474,7 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   #'agent-shell-pi-make-agent-config
   :filter-return #'jls/agent-shell-configure-bordered-prompt)
  (advice-add
-  #'shell-maker-submit
-  :around #'jls/agent-shell-handle-local-command
+  #'shell-maker-submit :around #'jls/agent-shell-handle-local-command
   '((depth . -100)))
  (advice-add
   #'shell-maker-submit
@@ -500,7 +499,8 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
  (setq
   agent-shell-cwd-function #'jls/agent-shell-cwd
   agent-shell-pi-acp-command '("pi-acp")
-  agent-shell-session-restore-verbosity 'full))
+  agent-shell-session-restore-verbosity 'full
+  agent-shell-transcript-file-path-function nil))
 
 (use-package
  corfu
