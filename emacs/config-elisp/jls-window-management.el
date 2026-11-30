@@ -13,6 +13,7 @@
 (require 'seq)
 
 (declare-function ace-window "ace-window" (&optional arg))
+(declare-function agent-shell-pi-start-agent "agent-shell-pi" ())
 (declare-function avy-read "avy" (tree display-function cleanup-function))
 (declare-function avy-tree "avy" (candidates keys))
 (declare-function consult--buffer-pair "consult" (buffer))
@@ -132,6 +133,10 @@
   "Create and select a new Eshell session."
   (eshell t))
 
+(defun jls/open-new-agent ()
+  "Start and select a new Pi Agent Shell session."
+  (agent-shell-pi-start-agent))
+
 (defun jls/open-dired-here ()
   "Open Dired in the current buffer's directory."
   (dired default-directory))
@@ -183,7 +188,8 @@
   (pcase (car
           (jls/read-multiple-choice
            "New tab contents"
-           '((?b "project buffer" "Choose a buffer from the current project")
+           '((?a "agent" "Start a new Pi Agent Shell session")
+             (?b "project buffer" "Choose a buffer from the current project")
              (?B "buffer" "Choose a buffer with Consult")
              (?d "dired" "Open Dired at the current project root")
              (?e "eshell" "Create a new Eshell session")
@@ -193,6 +199,7 @@
              (?t "eat" "Create a new Eat session")
              (?v "vterm" "Create a new vterm session")
              (?x "command" "Choose any interactive command, as with M-x"))))
+    (?a #'jls/open-new-agent)
     (?b #'jls/open-consult-project-buffer)
     (?B #'jls/open-consult-buffer)
     (?d #'jls/open-project-dired)
@@ -425,6 +432,26 @@
                 (tabgo--select-tab-line (cadr selected))))
           (setq paths nil)
           (refresh nil))))))
+
+(defun jls/split-agent-left ()
+  "Start a new Pi Agent Shell session in a window to the left."
+  (interactive)
+  (jls/split-window-and-open 'left #'jls/open-new-agent))
+
+(defun jls/split-agent-below ()
+  "Start a new Pi Agent Shell session in a window below."
+  (interactive)
+  (jls/split-window-and-open 'below #'jls/open-new-agent))
+
+(defun jls/split-agent-above ()
+  "Start a new Pi Agent Shell session in a window above."
+  (interactive)
+  (jls/split-window-and-open 'above #'jls/open-new-agent))
+
+(defun jls/split-agent-right ()
+  "Start a new Pi Agent Shell session in a window to the right."
+  (interactive)
+  (jls/split-window-and-open 'right #'jls/open-new-agent))
 
 (defun jls/split-vterm-left ()
   "Open a new vterm in a window to the left."
@@ -727,6 +754,8 @@
   (jls/open-in-side-window 'right #'jls/open-extended-command))
 
 (defvar-keymap jls/split-left-map
+  "a"
+  #'jls/split-agent-left
   "b"
   #'jls/split-project-buffer-left
   "B"
@@ -748,6 +777,8 @@
   "x"
   #'jls/split-command-left)
 (defvar-keymap jls/split-below-map
+  "a"
+  #'jls/split-agent-below
   "b"
   #'jls/split-project-buffer-below
   "B"
@@ -769,6 +800,8 @@
   "x"
   #'jls/split-command-below)
 (defvar-keymap jls/split-above-map
+  "a"
+  #'jls/split-agent-above
   "b"
   #'jls/split-project-buffer-above
   "B"
@@ -790,6 +823,8 @@
   "x"
   #'jls/split-command-above)
 (defvar-keymap jls/split-right-map
+  "a"
+  #'jls/split-agent-right
   "b"
   #'jls/split-project-buffer-right
   "B"
