@@ -151,12 +151,25 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
          (append signature (list maximum-start)))
         maximum-start))))
 
+(defun jls/agent-shell-user-scroll-command-p ()
+  "Return non-nil when the current command explicitly scrolls a window."
+  (and this-command
+       (string-match-p
+        (rx (or "scroll" "wheel")) (symbol-name this-command))))
+
 (defun jls/agent-shell-limit-window-scroll (window new-start)
   "Prevent WINDOW at NEW-START from scrolling below its prompt."
   (unless jls/agent-shell-adjusting-window-start
     (with-current-buffer (window-buffer window)
       (when (derived-mode-p 'agent-shell-mode)
         (let ((maximum-start (jls/agent-shell-scroll-limit window)))
+          (cond
+           ((>= new-start maximum-start)
+            (set-window-parameter
+             window 'jls-agent-shell-following-output t))
+           ((jls/agent-shell-user-scroll-command-p)
+            (set-window-parameter
+             window 'jls-agent-shell-following-output nil)))
           (when (> new-start maximum-start)
             (let ((jls/agent-shell-adjusting-window-start t))
               (set-window-start window maximum-start t))))))))
@@ -256,11 +269,22 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
              (boundp 'comint-last-input-end)
              comint-last-input-start
              comint-last-input-end)
-    (jls/agent-shell-style-user-inputs
-     comint-last-input-start comint-last-input-end)))
+    (let ((following-output (eobp)))
+      (save-excursion
+        (jls/agent-shell-style-user-inputs
+         comint-last-input-start comint-last-input-end))
+      (when following-output
+        (goto-char (point-max))))))
+
+(defun jls/agent-shell-follow-current-window ()
+  "Make the selected Agent Shell window follow streaming output."
+  (when (eq (window-buffer (selected-window)) (current-buffer))
+    (set-window-parameter
+     (selected-window) 'jls-agent-shell-following-output t)))
 
 (defun jls/agent-shell-finish-active-input (&rest _ignored)
   "Remove input borders before the current prompt is submitted."
+  (jls/agent-shell-follow-current-window)
   (pcase-let ((`(,top . ,bottom)
                jls/agent-shell-active-input-borders))
     (when (overlayp top)
@@ -282,7 +306,8 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   (when (derived-mode-p 'agent-shell-mode)
     (when-let ((process (get-buffer-process (current-buffer))))
       (when (< (point) (marker-position (process-mark process)))
-        (goto-char (point-max))))))
+        (goto-char (point-max)))
+      (jls/agent-shell-follow-current-window))))
 
 (defun jls/agent-shell-go-to-ready-prompt (&rest _ignored)
   "Style history and move visible windows to the bottom prompt."
@@ -293,6 +318,8 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
       (goto-char (point-max))
       ;; Leave one line below the input for its lower border.
       (recenter -2)
+      (set-window-parameter
+       (selected-window) 'jls-agent-shell-following-output t)
       (jls/agent-shell-invalidate-scroll-limits))))
 
 (defun jls/agent-shell-record-session-selection (event)
@@ -312,6 +339,26 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   (unless (equal
            (plist-get args :block-id) "available_commands_update")
     (apply update-fragment args)))
+
+(defun jls/agent-shell-follow-streaming-output
+    (update-fragment &rest args)
+  "Keep windows following output after UPDATE-FRAGMENT changes it."
+  (let* ((state (plist-get args :state))
+         (buffer (and state (map-elt state :buffer)))
+         (windows
+          (and (buffer-live-p buffer)
+               (seq-filter
+                (lambda (window)
+                  (window-parameter
+                   window 'jls-agent-shell-following-output))
+                (get-buffer-window-list buffer nil t)))))
+    (prog1 (apply update-fragment args)
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer
+          (dolist (window windows)
+            (when (and (window-live-p window)
+                       (eq (window-buffer window) buffer))
+              (set-window-point window (point-max)))))))))
 
 (defun jls/agent-shell-local-command-exit ()
   "Close the current Agent Shell buffer and its ACP client."
@@ -488,6 +535,9 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
  (advice-add
   #'agent-shell--update-fragment
   :around #'jls/agent-shell-hide-command-fragment)
+ (advice-add
+  #'agent-shell--update-fragment
+  :around #'jls/agent-shell-follow-streaming-output)
  ;; shell-maker has its own output filter and does not run
  ;; `comint-output-filter-functions'.
  (advice-add
