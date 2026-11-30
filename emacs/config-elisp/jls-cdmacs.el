@@ -9,7 +9,11 @@
 (require 'project)
 (require 'seq)
 
-(use-package vertico :ensure nil :init (vertico-mode 1))
+(use-package
+ vertico
+ :ensure nil
+ :demand t
+ :config (vertico-mode 1))
 
 (use-package
   orderless

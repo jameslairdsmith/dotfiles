@@ -95,9 +95,17 @@
  :after (evil dashboard)
  :config (evil-collection-init 'dashboard))
 
-(use-package vertico :ensure nil :init (vertico-mode 1))
+(use-package
+ vertico
+ :ensure nil
+ :demand t
+ :config (vertico-mode 1))
 
-(use-package marginalia :ensure nil :init (marginalia-mode 1))
+(use-package
+ marginalia
+ :ensure nil
+ :demand t
+ :config (marginalia-mode 1))
 
 (use-package savehist :ensure nil :init (savehist-mode 1))
 
