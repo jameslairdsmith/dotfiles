@@ -515,7 +515,7 @@ Refresh projects immediately below ~/projects before displaying the prompt."
   (let ((projects-directory (expand-file-name "~/projects")))
     (when (file-directory-p projects-directory)
       (let ((inhibit-message t))
-        (project-remember-projects-under projects-directory))))
+        (jls/remember-projects-under projects-directory))))
   (let* ((tabs (tabspaces--list-tabspaces))
          (open-projects
           (mapcar
@@ -527,7 +527,10 @@ Refresh projects immediately below ~/projects before displaying the prompt."
           (seq-remove
            (lambda (project)
              (member (expand-file-name project) open-projects))
-           (project-known-project-roots))))
+           (delete-dups
+            (mapcar
+             #'jls/normalise-project-root
+             (project-known-project-roots))))))
     (unless projects
       (user-error "There are no unopened known projects"))
     (tabspaces-open-or-create-project-and-workspace

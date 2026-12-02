@@ -14,6 +14,41 @@
 (show-paren-mode 1)
 (setq make-backup-files nil)
 
+(declare-function project--ensure-read-project-list "project")
+(declare-function project--write-project-list "project")
+(declare-function project-remember-projects-under "project" (directory))
+(defvar project--list)
+
+(defun jls/normalise-project-root (root)
+  "Return ROOT as an abbreviated absolute directory name."
+  (file-name-as-directory
+   (abbreviate-file-name (expand-file-name root))))
+
+(defun jls/normalise-known-projects ()
+  "Canonicalise and deduplicate project.el's remembered project roots.
+
+Preserve their existing order and write the project list only when it changes."
+  (require 'project)
+  (project--ensure-read-project-list)
+  (let ((seen (make-hash-table :test #'equal))
+        normalised)
+    (dolist (entry project--list)
+      (let ((root (jls/normalise-project-root (car entry))))
+        (unless (gethash root seen)
+          (puthash root t seen)
+          (push (cons root (cdr entry)) normalised))))
+    (setq normalised (nreverse normalised))
+    (unless (equal project--list normalised)
+      (setq project--list normalised)
+      (project--write-project-list))))
+
+(defun jls/remember-projects-under (directory)
+  "Canonicalise known projects, then remember projects under DIRECTORY."
+  (jls/normalise-known-projects)
+  (project-remember-projects-under directory)
+  ;; Protect against project backends which return roots in another form.
+  (jls/normalise-known-projects))
+
 (defun jls/hide-terminal-menu-bar (frame)
   "Hide the menu bar in terminal FRAME, leaving graphical frames unchanged."
   (unless (display-graphic-p frame)

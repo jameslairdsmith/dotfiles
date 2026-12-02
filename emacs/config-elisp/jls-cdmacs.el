@@ -113,12 +113,13 @@
          (expand-file-name jls/cdmacs-projects-directory)))
     (when (file-directory-p projects-directory)
       (let ((inhibit-message t))
-        (project-remember-projects-under projects-directory)))))
+        (jls/remember-projects-under projects-directory)))))
 
 (defun jls/cdmacs-remember-selected-project (directory)
   "Remember the project containing DIRECTORY, when project.el recognises one."
   (when-let ((project (project-current nil directory)))
-    (project-remember-project project)))
+    (project-remember-project project)
+    (jls/normalise-known-projects)))
 
 (defun jls/cdmacs-handle-terminal-deletion (_terminal)
   "Abort the active picker after its client terminal disappears."
