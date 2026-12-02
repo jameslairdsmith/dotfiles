@@ -28,7 +28,7 @@
      jls-terminal-emulators
      jls-agent-shell
      jls-projects
-     jls-bufler
+     jls-ibuffer
      jls-window-management)
     (magit
      jls-core

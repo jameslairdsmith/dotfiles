@@ -13,9 +13,13 @@
   "Preferred font families, in order.
 This family is provided by the Nerd Font package installed through Nix.")
 
+(defconst jls/braille-font-family "Unifont"
+  "Font family used for Braille characters.
+Its compact bitmap-style dots leave inactive positions completely blank.")
+
 (defun jls/apply-preferred-font (&optional frame)
-  "Use the first available preferred font in FRAME.
-Leave the default face's family unchanged when none is available."
+  "Apply the preferred text and Braille fonts in FRAME.
+Leave each font unchanged when no configured family is available."
   (let ((frame (or frame (selected-frame))))
     (when (display-graphic-p frame)
       (let ((family
@@ -24,7 +28,12 @@ Leave the default face's family unchanged when none is available."
                 (find-font (font-spec :family candidate) frame))
               jls/preferred-font-families)))
         (when family
-          (set-face-attribute 'default frame :family family))))))
+          (set-face-attribute 'default frame :family family)))
+      (let ((braille-font
+             (font-spec :family jls/braille-font-family)))
+        (when (find-font braille-font frame)
+          (set-fontset-font
+           nil '(#x2800 . #x28ff) braille-font frame 'prepend))))))
 
 ;; Set the initial font and size; theme application reapplies them below.
 (set-face-attribute 'default nil :height jls/default-font-height)

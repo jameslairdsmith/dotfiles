@@ -19,7 +19,7 @@
 (declare-function consult--file-state "consult")
 (declare-function consult--read "consult" (table &rest options))
 (declare-function evil-treemacs-state "treemacs-evil" ())
-(declare-function jls/open-project-bufler-tab "jls-bufler" ())
+(declare-function jls/open-project-ibuffer-tab "jls-ibuffer" ())
 (declare-function jls/remove-buffer-from-window-history
                   "jls-window-management" (window buffer))
 (declare-function jls/reset-current-window-buffer-history
@@ -491,7 +491,7 @@ Do not register files opened only for previewing with Recentf."
  :config (treemacs-nerd-icons-config))
 
 (defun jls/open-project-dashboard ()
-  "Open Projdash with Treemacs and Bufler tabs on its left."
+  "Open Projdash with Treemacs and Ibuffer tabs on its left."
   (interactive)
   ;; `project-switch-project' exposes the chosen project through a buffer-local
   ;; `project-current-directory-override' while invoking this command.  Resolve
@@ -503,7 +503,7 @@ Do not register files opened only for previewing with Recentf."
     (save-selected-window
       (let ((default-directory project-root))
         (treemacs-add-and-display-current-project-exclusively)
-        (jls/open-project-bufler-tab)))))
+        (jls/open-project-ibuffer-tab)))))
 
 (defun jls/open-project ()
   "Open a known project in a new Tabspaces workspace.
