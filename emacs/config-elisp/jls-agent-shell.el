@@ -494,6 +494,18 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
       (corfu-complete)
     (shell-maker-submit)))
 
+(defun jls/agent-shell-reset-input-history (&rest _ignored)
+  "Keep Comint input history local to the current Agent Shell buffer.
+
+Shell Maker normally loads one history file shared by every Agent Shell
+buffer.  Session restoration replays the current chat's prompts after this
+function runs, so starting with an empty ring leaves only that chat's prompts
+in its history."
+  (when (derived-mode-p 'agent-shell-mode)
+    (setq-local comint-input-ring (make-ring comint-input-ring-size)
+                comint-input-ring-index nil
+                comint-stored-incomplete-input nil)))
+
 (defun jls/agent-shell-previous-completion-or-input ()
   "Select the previous Corfu candidate or previous shell input."
   (interactive)
@@ -629,6 +641,12 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
  (advice-add
   #'agent-shell-pi-make-agent-config
   :filter-return #'jls/agent-shell-configure-bordered-prompt)
+ ;; Shell Maker uses one on-disk input ring for every buffer made from the
+ ;; same config.  Empty it after loading; a resumed session then repopulates
+ ;; the ring while replaying that chat's transcript.
+ (advice-add
+  #'shell-maker--read-input-ring-history
+  :after #'jls/agent-shell-reset-input-history)
  (advice-add
   #'shell-maker-submit :around #'jls/agent-shell-handle-local-command
   '((depth . -100)))
