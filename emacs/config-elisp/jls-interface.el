@@ -5,6 +5,8 @@
 
 ;;; Code:
 
+(require 'vc-git)
+
 (use-package
  nerd-icons
  :ensure nil
@@ -57,15 +59,27 @@
      "vcs"
      "flymake"
      "font-scale"
-     "buffer-position"
-     "buffer-size")
+     "buffer-position")
     :short
     ("evil"
      "buffer-name"
      "window-role"
+     "vcs"
      "flymake"
      "font-scale"
      "buffer-position")))
+ (mini-echo-temporary-rule
+  '(:both
+    ("input-method"
+     "selection-info"
+     "narrow"
+     "macro"
+     "profiler"
+     "repeat"
+     "blame"
+     "text-scale"
+     "wgrep"
+     "treesit-inspect")))
  (mini-echo-buffer-status-style 'both)
  (mini-echo-separator "  ")
  :custom-face
@@ -74,11 +88,35 @@
  (mini-echo-project ((t (:inherit mode-line-emphasis))))
  :config
  (mini-echo-define-segment "window-role"
-   "Display whether the selected window is a main or side window."
+   "Display the selected window's position in the frame layout."
    :fetch
-   (if-let ((side (window-parameter (selected-window) 'window-side)))
-       (format "Side:%s" side)
-     "Main"))
+   (let* ((side (window-parameter (selected-window) 'window-side))
+          (icon
+           (pcase side
+             ('left "nf-cod-layout_sidebar_left")
+             ('right "nf-cod-layout_sidebar_right")
+             ('top "nf-cod-layout_menubar")
+             ('bottom "nf-cod-layout_panel")
+             (_ "nf-cod-layout_centered")))
+          (label (if side (symbol-name side) "Centre")))
+     (concat
+      (nerd-icons-codicon
+       icon :face 'mode-line-emphasis :v-adjust -0.05)
+      " " label)))
+ (mini-echo-define-segment "project"
+   "Display the current project name with a leading slash."
+   :update-advice '((vc-refresh-state . :after))
+   :fetch
+   (when-let* ((project
+                (or mini-echo--project-root
+                    (mini-echo-update-project-root)))
+               ((not (string-empty-p project))))
+     (mini-echo-segment--print
+      (concat
+       "/"
+       (file-name-nondirectory (directory-file-name project)))
+      'mini-echo-project))
+   :update (mini-echo-update-project-root))
  (mini-echo-define-segment "font-scale"
    "Display the default font height relative to its configured size."
    :fetch
@@ -97,25 +135,26 @@
  (mini-echo-define-segment "vcs"
    "Display the current VCS revision, with an icon for a Git branch."
    :fetch
-   (when (bound-and-true-p vc-mode)
-     (let* ((info (mini-echo-segment--extract vc-mode))
-            (git-file
-             (and buffer-file-name
-                  (eq (vc-backend buffer-file-name) 'Git)
-                  buffer-file-name))
-            (branch
-             (and git-file (vc-git--symbolic-ref git-file))))
-       (if branch
-           (let ((face (get-text-property 0 'face info)))
-             (mini-echo-segment--print
-              (concat
-               (nerd-icons-octicon
-                "nf-oct-git_branch" :face face :v-adjust -0.05)
-               (propertize (concat " " branch) 'face face))
-              nil
-              mini-echo-vcs-max-length))
-         (mini-echo-segment--print
-          info nil mini-echo-vcs-max-length)))))
+   (let* ((info
+           (when (bound-and-true-p vc-mode)
+             (mini-echo-segment--extract vc-mode)))
+          (branch
+           (and default-directory
+                (not (file-remote-p default-directory))
+                (vc-git--symbolic-ref default-directory))))
+     (if branch
+         (let ((face
+                (or (and info (get-text-property 0 'face info))
+                    'mode-line-emphasis)))
+           (mini-echo-segment--print
+            (concat
+             (nerd-icons-octicon
+              "nf-oct-git_branch" :face face :v-adjust -0.05)
+             (propertize (concat " " branch) 'face face))
+            nil
+            mini-echo-vcs-max-length))
+       (mini-echo-segment--print
+        info nil mini-echo-vcs-max-length))))
  (define-key minibuffer-inactive-mode-map [mouse-1] #'ignore)
  (mini-echo-mode 1))
 
