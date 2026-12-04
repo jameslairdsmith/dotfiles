@@ -342,6 +342,12 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
         (goto-char (point-max)))
       (jls/agent-shell-follow-current-window))))
 
+(defun jls/agent-shell-self-insert-command ()
+  "Move to the active prompt before inserting typed text."
+  (interactive)
+  (jls/agent-shell-return-to-input-on-insert)
+  (call-interactively #'self-insert-command))
+
 (defun jls/agent-shell-go-to-ready-prompt (&rest _ignored)
   "Style history and move visible windows to the bottom prompt."
   (jls/agent-shell-style-user-inputs (point-min) (point-max))
@@ -621,6 +627,10 @@ in its history."
  ;; `comint-send-input' rather than submitting through shell-maker.
  (define-derived-mode
   agent-shell-mode comint-mode "agent" "Major mode for Agent Shell.")
+ (keymap-set
+  agent-shell-mode-map
+  "<remap> <self-insert-command>"
+  #'jls/agent-shell-self-insert-command)
  (keymap-set
   agent-shell-mode-map "RET" #'jls/agent-shell-submit-or-complete)
  (keymap-set
