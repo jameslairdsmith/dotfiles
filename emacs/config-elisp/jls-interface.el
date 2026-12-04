@@ -64,6 +64,7 @@
  :custom-face
  (mini-echo-minibuffer-window ((t (:inherit default))))
  (mini-echo-major-mode ((t (:inherit mode-line-emphasis :weight bold))))
+ (mini-echo-project ((t (:inherit mode-line-emphasis))))
  :config
  (mini-echo-define-segment "window-role"
    "Display whether the selected window is a main or side window."
