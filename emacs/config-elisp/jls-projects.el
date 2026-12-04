@@ -484,10 +484,6 @@ Do not register files opened only for previewing with Recentf."
  treemacs-nerd-icons
  :ensure nil
  :after treemacs
- :custom
- ;; nerd-icons defaults to Symbols Nerd Font Mono.  Use the Nerd Font already
- ;; installed by the system configuration instead.
- (nerd-icons-font-family "JetBrainsMono Nerd Font Mono")
  :config (treemacs-nerd-icons-config))
 
 (defun jls/open-project-dashboard ()

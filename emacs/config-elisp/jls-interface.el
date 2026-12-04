@@ -5,8 +5,15 @@
 
 ;;; Code:
 
+(use-package
+ nerd-icons
+ :ensure nil
+ :demand t
+ :custom (nerd-icons-font-family "JetBrainsMono Nerd Font Mono"))
+
 (declare-function jls/remove-buffer-from-window-history
                   "jls-window-management" (window buffer))
+(declare-function vc-git--symbolic-ref "vc-git" (file))
 
 (defvar jls/default-font-height)
 
@@ -87,6 +94,28 @@
      (format "%gpt (%d%%)"
              (/ configured-height 10.0)
              (round (* 100 scale)))))
+ (mini-echo-define-segment "vcs"
+   "Display the current VCS revision, with an icon for a Git branch."
+   :fetch
+   (when (bound-and-true-p vc-mode)
+     (let* ((info (mini-echo-segment--extract vc-mode))
+            (git-file
+             (and buffer-file-name
+                  (eq (vc-backend buffer-file-name) 'Git)
+                  buffer-file-name))
+            (branch
+             (and git-file (vc-git--symbolic-ref git-file))))
+       (if branch
+           (let ((face (get-text-property 0 'face info)))
+             (mini-echo-segment--print
+              (concat
+               (nerd-icons-octicon
+                "nf-oct-git_branch" :face face :v-adjust -0.05)
+               (propertize (concat " " branch) 'face face))
+              nil
+              mini-echo-vcs-max-length))
+         (mini-echo-segment--print
+          info nil mini-echo-vcs-max-length)))))
  (define-key minibuffer-inactive-mode-map [mouse-1] #'ignore)
  (mini-echo-mode 1))
 
