@@ -83,13 +83,16 @@
  (mini-echo-buffer-status-style 'both)
  (mini-echo-separator "  ")
  :custom-face
- (mini-echo-blue ((t (:inherit mode-line-emphasis))))
- (mini-echo-green ((t (:inherit success))))
- (mini-echo-yellow ((t (:inherit warning))))
- (mini-echo-red ((t (:inherit error))))
- (mini-echo-magenta ((t (:inherit font-lock-function-name-face))))
- (mini-echo-cyan ((t (:inherit font-lock-type-face))))
- (mini-echo-gray ((t (:inherit shadow))))
+ ;; Mini Echo's deffaces set literal foregrounds.  Clear those attributes so
+ ;; the inherited theme faces supply the colours instead.
+ (mini-echo-blue ((t (:foreground unspecified :inherit mode-line-emphasis))))
+ (mini-echo-green ((t (:foreground unspecified :inherit success))))
+ (mini-echo-yellow ((t (:foreground unspecified :inherit warning))))
+ (mini-echo-red ((t (:foreground unspecified :inherit error))))
+ (mini-echo-magenta
+  ((t (:foreground unspecified :inherit font-lock-function-name-face))))
+ (mini-echo-cyan ((t (:foreground unspecified :inherit font-lock-type-face))))
+ (mini-echo-gray ((t (:foreground unspecified :inherit shadow))))
  (mini-echo-minibuffer-window ((t (:inherit default))))
  (mini-echo-major-mode ((t (:inherit mode-line-emphasis :weight bold))))
  (mini-echo-project ((t (:inherit mode-line-emphasis))))
