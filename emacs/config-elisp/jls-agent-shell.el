@@ -7,8 +7,9 @@
 ;;; Code:
 
 (declare-function agent-shell-insert "agent-shell" (&rest arguments))
-(declare-function shell-maker-set-buffer-name
-                  "shell-maker" (buffer new-name))
+(declare-function agent-shell-submit "agent-shell" (&optional arg))
+(declare-function shell-maker-set-buffer-name "shell-maker"
+                  (buffer new-name))
 
 (defface jls/agent-shell-user-input
   '((((class color) (background dark))
@@ -40,14 +41,12 @@
 (defvar-local jls/agent-shell-resuming-session nil
   "Non-nil when the Agent Shell buffer is restoring an existing session.")
 
-(defvar-local jls/agent-shell-adjusting-window-start nil
-  "Non-nil while calculating or correcting Agent Shell scrolling.")
-
 (defun jls/agent-shell-set-session-title (buffer title)
   "Set the persistent Pi session TITLE associated with BUFFER.
 
 Interactively, use the current Agent Shell buffer and prompt for the title."
-  (interactive (list (current-buffer) (read-string "Session title: ")))
+  (interactive (list
+                (current-buffer) (read-string "Session title: ")))
   (unless (buffer-live-p buffer)
     (user-error "The Agent Shell buffer no longer exists"))
   (let ((title (string-trim title)))
@@ -135,7 +134,12 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
           (when (and input-start
                      (= prompt-end input-start)
                      (not existing))
-            (let ((top (make-overlay prompt-start prompt-end))
+            ;; Exclude text inserted at the prompt's front.  Persistent-prompt
+            ;; session replay and streaming output are inserted immediately
+            ;; before the live prompt; a non-advancing overlay would grow over
+            ;; that output and its `display' property would hide the history.
+            (let ((top
+                   (make-overlay prompt-start prompt-end nil t nil))
                   (bottom (make-overlay (point-max) (point-max))))
               (overlay-put top 'jls-agent-shell-input-border 'top)
               (overlay-put top 'display "")
@@ -151,67 +155,19 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
     (when (overlayp bottom)
       (move-overlay bottom (point-max) (point-max)))))
 
-(defun jls/agent-shell-invalidate-scroll-limits (&rest _ignored)
-  "Invalidate cached bottom-scroll limits for visible Agent Shell windows."
-  (dolist (window (get-buffer-window-list (current-buffer) nil t))
-    (set-window-parameter window 'jls-agent-shell-scroll-limit nil)))
-
-(defun jls/agent-shell-scroll-limit (window)
-  "Return the greatest permitted `window-start' for WINDOW."
-  (let* ((signature
-          (list
-           (current-buffer)
-           (point-max)
-           (window-body-width window)
-           (window-body-height window)))
-         (cached
-          (window-parameter window 'jls-agent-shell-scroll-limit)))
-    (if (equal signature (butlast cached))
-        (car (last cached))
-      (let ((original-start (window-start window))
-            (original-point (window-point window))
-            maximum-start)
-        (let ((jls/agent-shell-adjusting-window-start t))
-          (with-selected-window window
-            (goto-char (point-max))
-            (recenter -2)
-            (setq maximum-start (window-start window)))
-          (set-window-start window original-start t)
-          (set-window-point window original-point))
-        (set-window-parameter
-         window
-         'jls-agent-shell-scroll-limit
-         (append signature (list maximum-start)))
-        maximum-start))))
-
-(defun jls/agent-shell-user-scroll-command-p ()
-  "Return non-nil when the current command explicitly scrolls a window."
-  (and this-command
-       (string-match-p
-        (rx (or "scroll" "wheel")) (symbol-name this-command))))
-
-(defun jls/agent-shell-limit-window-scroll (window new-start)
-  "Prevent WINDOW at NEW-START from scrolling below its prompt."
-  (unless jls/agent-shell-adjusting-window-start
-    (with-current-buffer (window-buffer window)
-      (when (derived-mode-p 'agent-shell-mode)
-        (let ((maximum-start (jls/agent-shell-scroll-limit window)))
-          (cond
-           ((>= new-start maximum-start)
-            (set-window-parameter
-             window 'jls-agent-shell-following-output t))
-           ((jls/agent-shell-user-scroll-command-p)
-            (set-window-parameter
-             window 'jls-agent-shell-following-output nil)))
-          (when (> new-start maximum-start)
-            (let ((jls/agent-shell-adjusting-window-start t))
-              (set-window-start window maximum-start t))))))))
 
 (defun jls/agent-shell-user-input-face-p (face)
-  "Return non-nil when FACE identifies submitted Comint input."
-  (if (listp face)
-      (memq 'comint-highlight-input face)
-    (eq face 'comint-highlight-input)))
+  "Return non-nil when FACE identifies submitted Agent Shell input."
+  (let ((faces
+         (if (listp face)
+             face
+           (list face))))
+    (or
+     (memq 'comint-highlight-input faces)
+     ;; Newer Agent Shell versions style submitted input with their own
+     ;; face, which inherits `comint-highlight-input'.  Match it directly
+     ;; so the input panels work with chat-mode labels disabled.
+     (memq 'agent-shell-input faces))))
 
 (defun jls/agent-shell-user-input-padding (count)
   "Return COUNT real newlines styled as user-input panel padding."
@@ -276,25 +232,33 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
                    ,prefix
                    wrap-prefix
                    ,prefix))
-                (unless (get-text-property
-                         input-end
-                         'jls-agent-shell-user-input-padding)
-                  ;; Replayed ACP prompts omit Comint's final newline.  Add one
-                  ;; to terminate the text plus one blank padding line.  Live
-                  ;; Comint input needs only the latter.
-                  (goto-char input-end)
-                  (insert
-                   (jls/agent-shell-user-input-padding
-                    (if (eq (char-before input-end) ?\n)
-                        1
-                      2))))
-                (unless (and (> input-start (point-min))
-                             (get-text-property
-                              (1- input-start)
-                              'jls-agent-shell-user-input-padding))
-                  (goto-char input-start)
-                  (insert
-                   (jls/agent-shell-user-input-padding 1)))))))))))
+                ;; Preserve this range's original end while later prompts are
+                ;; padded first.  Without a marker, that insertion shifts END
+                ;; and makes the current range absorb another prompt's padding
+                ;; on every restyling pass.
+                (let
+                    ((end-marker
+                      ;; Stay before existing padding that starts here.
+                      (copy-marker input-end t)))
+                  (unless (get-text-property
+                           end-marker
+                           'jls-agent-shell-user-input-padding)
+                    ;; Replayed ACP prompts omit Comint's final newline.  Add
+                    ;; one to terminate the text plus one blank padding line.
+                    ;; Live Comint input needs only the latter.
+                    (goto-char end-marker)
+                    (insert
+                     (jls/agent-shell-user-input-padding
+                      (if (eq (char-before end-marker) ?\n)
+                          1
+                        2))))
+                  (unless (and (> input-start (point-min))
+                               (get-text-property
+                                (1- input-start)
+                                'jls-agent-shell-user-input-padding))
+                    (goto-char input-start)
+                    (insert (jls/agent-shell-user-input-padding 1)))
+                  (set-marker end-marker nil))))))))))
 
 (defun jls/agent-shell-style-last-submitted-input (&rest _ignored)
   "Style the input most recently submitted through Comint."
@@ -351,6 +315,7 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
 (defun jls/agent-shell-go-to-ready-prompt (&rest _ignored)
   "Style history and move visible windows to the bottom prompt."
   (jls/agent-shell-style-user-inputs (point-min) (point-max))
+  (jls/agent-shell-follow-active-input)
   (goto-char (point-max))
   (dolist (window (get-buffer-window-list (current-buffer) nil t))
     (with-selected-window window
@@ -358,8 +323,7 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
       ;; Leave one line below the input for its lower border.
       (recenter -2)
       (set-window-parameter
-       (selected-window) 'jls-agent-shell-following-output t)
-      (jls/agent-shell-invalidate-scroll-limits))))
+       (selected-window) 'jls-agent-shell-following-output t))))
 
 (defun jls/agent-shell-record-session-selection (event)
   "Record from EVENT whether Agent Shell is resuming a session."
@@ -418,21 +382,19 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   (jls/agent-shell-clear-active-input)
   (agent-shell-pi-start-agent))
 
-(defun jls/agent-shell-handle-local-command (submit &rest args)
-  "Handle local commands or call SUBMIT with ARGS."
-  (let* ((explicit-input (plist-get args :input))
-         (process (get-buffer-process (current-buffer)))
+(defun jls/agent-shell-handle-local-command (submit &optional arg)
+  "Handle a local command or call Agent Shell SUBMIT with ARG."
+  (let* ((process (get-buffer-process (current-buffer)))
          (input-start
           (and process (marker-position (process-mark process))))
          (input
-          (or explicit-input
-              (and input-start
-                   (buffer-substring-no-properties
-                    input-start (point-max))))))
+          (and input-start
+               (buffer-substring-no-properties
+                input-start (point-max)))))
     (pcase (and input (string-trim input))
       ("/exit" (jls/agent-shell-local-command-exit))
       ("/resume" (jls/agent-shell-local-command-resume))
-      (_ (apply submit args)))))
+      (_ (funcall submit arg)))))
 
 (defun jls/agent-shell-inside-double-quoted-input-p ()
   "Return non-nil when point is inside double quotes in active input."
@@ -493,12 +455,12 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
        (boundp 'corfu--candidates)
        corfu--candidates))
 
-(defun jls/agent-shell-submit-or-complete ()
-  "Accept an active Corfu candidate, otherwise submit Agent Shell input."
-  (interactive)
+(defun jls/agent-shell-submit-or-complete (&optional arg)
+  "Accept an active Corfu candidate, otherwise submit with optional ARG."
+  (interactive "P")
   (if (jls/agent-shell-corfu-active-p)
       (corfu-complete)
-    (shell-maker-submit)))
+    (agent-shell-submit arg)))
 
 (defun jls/agent-shell-reset-input-history (&rest _ignored)
   "Keep Comint input history local to the current Agent Shell buffer.
@@ -508,9 +470,10 @@ buffer.  Session restoration replays the current chat's prompts after this
 function runs, so starting with an empty ring leaves only that chat's prompts
 in its history."
   (when (derived-mode-p 'agent-shell-mode)
-    (setq-local comint-input-ring (make-ring comint-input-ring-size)
-                comint-input-ring-index nil
-                comint-stored-incomplete-input nil)))
+    (setq-local
+     comint-input-ring (make-ring comint-input-ring-size)
+     comint-input-ring-index nil
+     comint-stored-incomplete-input nil)))
 
 (defun jls/agent-shell-previous-completion-or-input ()
   "Select the previous Corfu candidate or previous shell input."
@@ -528,13 +491,13 @@ in its history."
 
 (defun jls/agent-shell-set-up-buffer ()
   "Set up prompt borders and Evil transitions in Agent Shell."
-  (setq-local jls/agent-shell-input-borders-enabled t
-              jls/rename-buffer-function #'jls/agent-shell-rename-buffer)
-  (add-hook
-   'jls/after-rename-buffer-hook
-   #'jls/agent-shell-update-session-title-after-rename
-   nil
-   t)
+  (setq-local
+   jls/agent-shell-input-borders-enabled t
+   jls/rename-buffer-function #'jls/agent-shell-rename-buffer)
+  (add-hook 'jls/after-rename-buffer-hook
+            #'jls/agent-shell-update-session-title-after-rename
+            nil
+            t)
   (face-remap-add-relative
    'comint-highlight-input 'jls/agent-shell-user-input)
   ;; Keep Agent Shell's @file completion unrestricted, but gate Comint's
@@ -580,12 +543,6 @@ in its history."
   (add-hook
    'after-change-functions #'jls/agent-shell-follow-active-input
    nil t)
-  (add-hook
-   'after-change-functions #'jls/agent-shell-invalidate-scroll-limits
-   nil t)
-  (add-hook
-   'window-scroll-functions #'jls/agent-shell-limit-window-scroll
-   nil t)
   (add-hook 'evil-insert-state-entry-hook
             #'jls/agent-shell-return-to-input-on-insert
             nil
@@ -597,6 +554,13 @@ in its history."
   (agent-shell-subscribe-to
    :shell-buffer (current-buffer)
    :event 'prompt-ready
+   :on-event #'jls/agent-shell-go-to-ready-prompt)
+  ;; With a persistent prompt, `prompt-ready' fires before resumed history is
+  ;; replayed.  Re-style the restored inputs and position visible windows only
+  ;; after that replay has settled.
+  (agent-shell-subscribe-to
+   :shell-buffer (current-buffer)
+   :event 'session-restored
    :on-event #'jls/agent-shell-go-to-ready-prompt)
   (agent-shell-subscribe-to
    :shell-buffer (current-buffer)
@@ -622,11 +586,6 @@ in its history."
   (agent-shell-viewport-edit-mode . evil-local-mode)
   (agent-shell-viewport-view-mode . evil-local-mode))
  :config
- ;; Work around an agent-shell/shell-maker mode-generation regression.  The
- ;; generated mode treats its keymap as a function, and RET falls through to
- ;; `comint-send-input' rather than submitting through shell-maker.
- (define-derived-mode
-  agent-shell-mode comint-mode "agent" "Major mode for Agent Shell.")
  (keymap-set
   agent-shell-mode-map
   "<remap> <self-insert-command>"
@@ -658,7 +617,7 @@ in its history."
   #'shell-maker--read-input-ring-history
   :after #'jls/agent-shell-reset-input-history)
  (advice-add
-  #'shell-maker-submit :around #'jls/agent-shell-handle-local-command
+  #'agent-shell-submit :around #'jls/agent-shell-handle-local-command
   '((depth . -100)))
  (advice-add
   #'shell-maker-submit
@@ -684,7 +643,13 @@ in its history."
   'window-size-change-functions
   #'jls/agent-shell-resize-input-borders)
  (setq
+  ;; Use the bordered prompt instead of chat-style Me/agent turn labels.
+  agent-shell-chat-mode-enabled nil
+  ;; Starting or restoring a shell should not attach the file that happened
+  ;; to be current in the invoking buffer.
+  agent-shell-context-sources nil
   agent-shell-cwd-function #'jls/agent-shell-cwd
+  agent-shell-persistent-prompt-enabled t
   agent-shell-pi-acp-command '("pi-acp")
   agent-shell-session-restore-verbosity 'full
   agent-shell-transcript-file-path-function nil))

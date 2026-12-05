@@ -66,6 +66,40 @@ in
             nerd-icons
           ];
         };
+        acpLatest = epkgs.trivialBuild {
+          pname = "acp";
+          version = "0.20.3";
+          src = pkgs.fetchFromGitHub {
+            owner = "xenodium";
+            repo = "acp.el";
+            rev = "041470ecff003630e03f061584d41071c36f0124";
+            hash = "sha256-M+Y3tkHHVoT993uZcgaKogLBZOwmjIzSauylVedxfKA=";
+          };
+        };
+        shellMakerLatest = epkgs.trivialBuild {
+          pname = "shell-maker";
+          version = "0.98.5";
+          src = pkgs.fetchFromGitHub {
+            owner = "xenodium";
+            repo = "shell-maker";
+            rev = "6745635b4f5e62c3fe07a0f09b8dd4d92b79839d";
+            hash = "sha256-pro1UiOt8hX7ykXIRRoss8v+frEhsiEV/We/6xl37UU=";
+          };
+        };
+        agentShellLatest = epkgs.trivialBuild {
+          pname = "agent-shell";
+          version = "0.99.7";
+          src = pkgs.fetchFromGitHub {
+            owner = "xenodium";
+            repo = "agent-shell";
+            rev = "ec27517ba51f84eec58ef10de7cf5ae7d499c0f5";
+            hash = "sha256-17mpX9GgkZiGJ4IHKQswmKhpsSs97rE9cCmjPi9c8Ak=";
+          };
+          packageRequires = [
+            acpLatest
+            shellMakerLatest
+          ];
+        };
       in
       with epkgs;
       [
@@ -106,7 +140,7 @@ in
         vterm
         kkp
         eat
-        agent-shell
+        agentShellLatest
         grease
       ];
   };
