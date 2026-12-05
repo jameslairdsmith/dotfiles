@@ -371,9 +371,40 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
       (when (buffer-live-p buffer)
         (with-current-buffer buffer
           (dolist (window windows)
+            ;; Follow only while the window's point is already at the end of
+            ;; input; scrolling up moves point away and opts out of
+            ;; following until input is entered again.
             (when (and (window-live-p window)
-                       (eq (window-buffer window) buffer))
+                       (eq (window-buffer window) buffer)
+                       (= (window-point window) (point-max)))
               (set-window-point window (point-max)))))))))
+
+(defun jls/agent-shell-clamp-scroll-below-prompt ()
+  "Remove empty space scrolled in below the Agent Shell prompt area.
+
+Scroll-bar drags set the window start directly and can overshoot the
+end of the buffer, leaving blank rows under the prompt.  When the end
+of the buffer is visible well above the bottom of the window, and the
+buffer is taller than the window, scroll back down so the prompt area
+rests at the bottom.  Scrolling up into the history is unaffected:
+once the end of the buffer is out of view, do nothing."
+  (dolist (window (get-buffer-window-list (current-buffer) nil t))
+    (let ((eob-visibility (pos-visible-in-window-p (point-max) window t)))
+      (when (and (consp eob-visibility)
+                 (not (pos-visible-in-window-p (point-min) window t))
+                 ;; The Y returned by `pos-visible-in-window-p' is in
+                 ;; pixels measured from the top of the window (header
+                 ;; included); compare like with like and allow one row
+                 ;; of slack below the lower border.
+                 (< (nth 1 eob-visibility)
+                    (- (+ (window-body-height window t)
+                          (window-header-line-height window))
+                       (* 2 (frame-char-height
+                             (window-frame window))))))
+        (with-selected-window window
+          (save-excursion
+            (goto-char (point-max))
+            (recenter -2)))))))
 
 (defun jls/agent-shell-local-command-exit ()
   "Close the current Agent Shell buffer and its ACP client."
@@ -516,6 +547,14 @@ in its history."
   ;; Transcripts are disabled (`agent-shell-transcript-file-path-function'
   ;; nil), so don't offer to save one when killing the buffer.
   (setq-local shell-maker-prompt-before-killing-buffer nil)
+  ;; Scroll minimally rather than recentering point mid-window: the
+  ;; default recentering leaves blank space below the prompt area after
+  ;; jumps to the end of the buffer.  Clamp anything that still
+  ;; overshoots, such as scroll-bar drags, which set the window start
+  ;; directly.
+  (setq-local scroll-conservatively 101)
+  (add-hook
+   'post-command-hook #'jls/agent-shell-clamp-scroll-below-prompt nil t)
   (add-hook 'jls/after-rename-buffer-hook
             #'jls/agent-shell-update-session-title-after-rename
             nil
