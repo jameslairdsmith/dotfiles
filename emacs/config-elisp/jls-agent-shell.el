@@ -7,6 +7,8 @@
 ;;; Code:
 
 (declare-function agent-shell-insert "agent-shell" (&rest arguments))
+(declare-function agent-shell-set-session-model "agent-shell"
+                  (&optional on-success))
 (declare-function agent-shell-submit "agent-shell" (&optional arg))
 (declare-function shell-maker-set-buffer-name "shell-maker"
                   (buffer new-name))
@@ -382,6 +384,11 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
   (jls/agent-shell-clear-active-input)
   (agent-shell-pi-start-agent))
 
+(defun jls/agent-shell-local-command-model ()
+  "Open the Agent Shell model-selection menu."
+  (jls/agent-shell-clear-active-input)
+  (call-interactively #'agent-shell-set-session-model))
+
 (defun jls/agent-shell-handle-local-command (submit &optional arg)
   "Handle a local command or call Agent Shell SUBMIT with ARG."
   (let* ((process (get-buffer-process (current-buffer)))
@@ -393,6 +400,7 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
                 input-start (point-max)))))
     (pcase (and input (string-trim input))
       ("/exit" (jls/agent-shell-local-command-exit))
+      ("/model" (jls/agent-shell-local-command-model))
       ("/resume" (jls/agent-shell-local-command-resume))
       (_ (funcall submit arg)))))
 
@@ -433,6 +441,7 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
     (let ((candidates
            (append
             '(("/exit" . "Close this Agent Shell")
+              ("/model" . "Set the session model")
               ("/resume" . "Open the session-selection menu"))
             (mapcar
              (lambda (command)
