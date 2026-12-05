@@ -113,49 +113,59 @@ _IGNORED accepts the arguments supplied by shell-maker's output filter."
              (derived-mode-p 'agent-shell-mode)
              (bound-and-true-p comint-prompt-regexp))
     (save-excursion
-      (goto-char (point-max))
-      (when (re-search-backward comint-prompt-regexp nil t)
-        (let* ((prompt-start (match-beginning 0))
-               (prompt-end (match-end 0))
-               (process (get-buffer-process (current-buffer)))
-               (input-start
-                (and process
-                     (marker-position (process-mark process))))
-               (existing
-                (seq-some
-                 (lambda (overlay)
-                   (eq
-                    (overlay-get
-                     overlay 'jls-agent-shell-input-border)
-                    'top))
-                 (overlays-in
-                  prompt-start (min (point-max) (1+ prompt-end))))))
-          ;; During response rendering, the newest textual prompt is still the
-          ;; submitted one.  Only decorate a prompt when the process mark says
-          ;; that it is the active input prompt.
-          (when (and input-start
-                     (= prompt-end input-start)
-                     (not existing))
-            ;; Exclude text inserted at the prompt's front.  Persistent-prompt
-            ;; session replay and streaming output are inserted immediately
-            ;; before the live prompt; a non-advancing overlay would grow over
-            ;; that output and its `display' property would hide the history.
-            (let ((top
-                   (make-overlay prompt-start prompt-end nil t nil))
-                  (bottom (make-overlay (point-max) (point-max))))
-              (overlay-put top 'jls-agent-shell-input-border 'top)
-              (overlay-put top 'display "")
-              (overlay-put
-               bottom 'jls-agent-shell-input-border 'bottom)
-              (setq-local jls/agent-shell-active-input-borders
-                          (cons top bottom))
-              (jls/agent-shell-refresh-input-borders))))))))
+      ;; Agent Shell renders output narrowed to above the live prompt (see
+      ;; `agent-shell--with-buffer-narrowed-to'); work on the full buffer.
+      (save-restriction
+        (widen)
+        (goto-char (point-max))
+        (when (re-search-backward comint-prompt-regexp nil t)
+          (let* ((prompt-start (match-beginning 0))
+                 (prompt-end (match-end 0))
+                 (process (get-buffer-process (current-buffer)))
+                 (input-start
+                  (and process
+                       (marker-position (process-mark process))))
+                 (existing
+                  (seq-some
+                   (lambda (overlay)
+                     (eq
+                      (overlay-get
+                       overlay 'jls-agent-shell-input-border)
+                      'top))
+                   (overlays-in
+                    prompt-start (min (point-max) (1+ prompt-end))))))
+            ;; During response rendering, the newest textual prompt is still the
+            ;; submitted one.  Only decorate a prompt when the process mark says
+            ;; that it is the active input prompt.
+            (when (and input-start
+                       (= prompt-end input-start)
+                       (not existing))
+              ;; Exclude text inserted at the prompt's front.  Persistent-prompt
+              ;; session replay and streaming output are inserted immediately
+              ;; before the live prompt; a non-advancing overlay would grow over
+              ;; that output and its `display' property would hide the history.
+              (let ((top
+                     (make-overlay prompt-start prompt-end nil t nil))
+                    (bottom (make-overlay (point-max) (point-max))))
+                (overlay-put top 'jls-agent-shell-input-border 'top)
+                (overlay-put top 'display "")
+                (overlay-put
+                 bottom 'jls-agent-shell-input-border 'bottom)
+                (setq-local jls/agent-shell-active-input-borders
+                            (cons top bottom))
+                (jls/agent-shell-refresh-input-borders)))))))))
 
 (defun jls/agent-shell-follow-active-input (&rest _ignored)
   "Keep the lower input border below text as it is entered."
   (when-let ((bottom (cdr jls/agent-shell-active-input-borders)))
     (when (overlayp bottom)
-      (move-overlay bottom (point-max) (point-max)))))
+      ;; Streamed output is inserted with the buffer narrowed above the live
+      ;; prompt (see `agent-shell--with-buffer-narrowed-to'), where
+      ;; `point-max' is the prompt start.  Widen so the border tracks the
+      ;; true end of input instead of being parked above the prompt.
+      (save-restriction
+        (widen)
+        (move-overlay bottom (point-max) (point-max))))))
 
 
 (defun jls/agent-shell-user-input-face-p (face)
