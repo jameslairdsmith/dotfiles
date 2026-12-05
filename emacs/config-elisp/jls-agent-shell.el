@@ -513,6 +513,9 @@ in its history."
   (setq-local
    jls/agent-shell-input-borders-enabled t
    jls/rename-buffer-function #'jls/agent-shell-rename-buffer)
+  ;; Transcripts are disabled (`agent-shell-transcript-file-path-function'
+  ;; nil), so don't offer to save one when killing the buffer.
+  (setq-local shell-maker-prompt-before-killing-buffer nil)
   (add-hook 'jls/after-rename-buffer-hook
             #'jls/agent-shell-update-session-title-after-rename
             nil
