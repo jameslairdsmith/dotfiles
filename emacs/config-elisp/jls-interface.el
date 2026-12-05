@@ -83,6 +83,13 @@
  (mini-echo-buffer-status-style 'both)
  (mini-echo-separator "  ")
  :custom-face
+ (mini-echo-blue ((t (:inherit mode-line-emphasis))))
+ (mini-echo-green ((t (:inherit success))))
+ (mini-echo-yellow ((t (:inherit warning))))
+ (mini-echo-red ((t (:inherit error))))
+ (mini-echo-magenta ((t (:inherit font-lock-function-name-face))))
+ (mini-echo-cyan ((t (:inherit font-lock-type-face))))
+ (mini-echo-gray ((t (:inherit shadow))))
  (mini-echo-minibuffer-window ((t (:inherit default))))
  (mini-echo-major-mode ((t (:inherit mode-line-emphasis :weight bold))))
  (mini-echo-project ((t (:inherit mode-line-emphasis))))
