@@ -14,6 +14,7 @@
     settings = {
       user.name = "James Laird-Smith";
       user.email = "jameslairdsmith@gmail.com";
+      github.user = "jameslairdsmith";
       submodule.recurse = true;
       diff.submodule = "log";
       push.recurseSubmodules = "check";

@@ -29,6 +29,7 @@
      jls-agent-shell
      jls-projects
      jls-ibuffer
+     jls-forge
      jls-window-management)
     (magit
      jls-core

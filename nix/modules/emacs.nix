@@ -132,6 +132,7 @@ in
         evil-collection
         ess
         magit
+        forge
         gptel
         gptel-magit
         markdown-mode

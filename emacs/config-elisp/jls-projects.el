@@ -19,6 +19,9 @@
 (declare-function consult--file-state "consult")
 (declare-function consult--read "consult" (table &rest options))
 (declare-function evil-treemacs-state "treemacs-evil" ())
+(declare-function jls/ibuffer-refresh-current-project-list
+                  "jls-ibuffer" ())
+(declare-function jls/open-project-forge-tab "jls-forge" ())
 (declare-function jls/open-project-ibuffer-tab "jls-ibuffer" ())
 (declare-function jls/remove-buffer-from-window-history
                   "jls-window-management" (window buffer))
@@ -499,7 +502,8 @@ Do not register files opened only for previewing with Recentf."
     (save-selected-window
       (let ((default-directory project-root))
         (treemacs-add-and-display-current-project-exclusively)
-        (jls/open-project-ibuffer-tab)))))
+        (jls/open-project-ibuffer-tab)
+        (jls/open-project-forge-tab)))))
 
 (defun jls/open-project ()
   "Open a known project in a new Tabspaces workspace.
@@ -541,6 +545,10 @@ Refresh projects immediately below ~/projects before displaying the prompt."
     ;; the selected window's buffer history from the previous workspace.  Once
     ;; Projdash and Treemacs are open, discard both kinds of transitional state.
     (tabspaces-clear-buffers)
+    ;; The sidebar list is rendered before Tabspaces removes the transitional
+    ;; global dashboard and scratch buffers.  Refresh it explicitly afterwards
+    ;; instead of relying on a later buffer-list update to do so by chance.
+    (jls/ibuffer-refresh-current-project-list)
     (jls/reset-current-window-buffer-history)))
 
 (defun jls/project-unique-buffers ()

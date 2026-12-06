@@ -296,8 +296,15 @@
   (and (jls/current-project-root)
        (get-buffer (jls/ibuffer-project-buffer-name))))
 
-(defun jls/project-ibuffer-sidebar-window (buffer)
-  "Return the current frame's sidebar window assigned to BUFFER."
+(defun jls/project-sidebar-window ()
+  "Return the current frame's project sidebar window, when it exists."
+  (seq-find
+   (lambda (window)
+     (window-parameter window 'jls/project-sidebar-buffers))
+   (window-list nil 'no-minibuffer)))
+
+(defun jls/project-sidebar-window-for-buffer (buffer)
+  "Return the current frame's project sidebar window assigned to BUFFER."
   (seq-find
    (lambda (window)
      (memq
@@ -306,7 +313,7 @@
 
 (defun jls/display-project-ibuffer-in-sidebar (buffer _alist)
   "Display project Ibuffer BUFFER only in its assigned sidebar window."
-  (if-let ((window (jls/project-ibuffer-sidebar-window buffer)))
+  (if-let ((window (jls/project-sidebar-window-for-buffer buffer)))
       (let ((dedicated (window-dedicated-p window)))
         (unwind-protect
             (progn
@@ -328,7 +335,7 @@
               (memq
                buffer
                (window-parameter nil 'jls/project-sidebar-buffers))))
-        (if-let ((window (jls/project-ibuffer-sidebar-window buffer)))
+        (if-let ((window (jls/project-sidebar-window-for-buffer buffer)))
             (progn
               (select-window window)
               (tab-line-select-tab-buffer buffer window)
@@ -380,14 +387,20 @@
       (prog1 (apply function arguments)
         (jls/ibuffer-finish-project-update)))))
 
+(defun jls/ibuffer-refresh-current-project-list ()
+  "Refresh the current project's Ibuffer list from any selected buffer."
+  (when-let ((buffer (jls/ibuffer-current-project-list-buffer)))
+    (with-current-buffer buffer
+      (when jls/ibuffer-preview-mode
+        (jls/ibuffer-preview-mode -1))
+      (ibuffer-update nil t))))
+
 (defun jls/ibuffer-auto-refresh-current-project ()
   "Refresh the current project's Ibuffer list."
   (setq jls/ibuffer-auto-refresh-timer nil)
-  (when-let ((buffer (jls/ibuffer-current-project-list-buffer)))
-    (let ((jls/ibuffer-auto-refreshing-p t)
-          (inhibit-message t))
-      (with-current-buffer buffer
-        (ibuffer-update nil t)))))
+  (let ((jls/ibuffer-auto-refreshing-p t)
+        (inhibit-message t))
+    (jls/ibuffer-refresh-current-project-list)))
 
 (defun jls/ibuffer-schedule-auto-refresh ()
   "Schedule Ibuffer when the current project's buffer membership changes."
@@ -444,6 +457,7 @@
   (pcase (buffer-local-value 'major-mode buffer)
     ('treemacs-mode "Treemacs")
     ('ibuffer-mode "Ibuffer")
+    ('forge-topics-mode "Issues")
     (_ (tab-line-tab-name-buffer buffer buffers))))
 
 (defun jls/configure-project-sidebar-buffer ()
