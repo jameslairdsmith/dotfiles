@@ -114,6 +114,27 @@
   "Return the live Ibuffer buffer represented by the row at point."
   (ibuffer-current-buffer))
 
+(defun jls/ibuffer-mouse-select (event)
+  "Select the Ibuffer row clicked in mouse EVENT."
+  (interactive "e")
+  (let* ((position (event-start event))
+         (window (posn-window position))
+         (point (posn-point position)))
+    (when (and (windowp window) (integer-or-marker-p point))
+      (select-window window)
+      (goto-char point))))
+
+(defun jls/ibuffer-mouse-activate (event)
+  "Activate the filter group or buffer row clicked in mouse EVENT."
+  (interactive "e")
+  (jls/ibuffer-mouse-select event)
+  (if (or (get-text-property (point) 'ibuffer-filter-group-name)
+          (get-text-property
+           (line-beginning-position) 'ibuffer-filter-group))
+      (jls/ibuffer-toggle-filter-group)
+    (when (jls/ibuffer-buffer-at-point)
+      (jls/ibuffer-visit-project-buffer))))
+
 (defun jls/ibuffer-find-preview-window ()
   "Return a suitable ordinary window for a temporary Ibuffer preview."
   (seq-find
@@ -577,6 +598,10 @@
  :config (setq ibuffer-expert t) (evil-collection-init 'ibuffer)
  (keymap-set
   ibuffer-mode-map "RET" #'jls/ibuffer-visit-project-buffer)
+ (keymap-set
+  ibuffer-mode-map "<down-mouse-1>" #'jls/ibuffer-mouse-select)
+ (keymap-set
+  ibuffer-mode-map "<double-mouse-1>" #'jls/ibuffer-mouse-activate)
  (keymap-set ibuffer-mode-map "q" #'ignore)
  (evil-collection-define-key
   'normal
@@ -595,6 +620,12 @@
   #'ignore
   "z"
   #'jls/ibuffer-toggle-filter-group)
+ ;; Evil's state maps take precedence over the ordinary major-mode map for
+ ;; mouse events, so bind these explicitly in Ibuffer's normal state too.
+ (evil-define-key
+  'normal ibuffer-mode-map
+  [down-mouse-1] #'jls/ibuffer-mouse-select
+  [double-mouse-1] #'jls/ibuffer-mouse-activate)
  (add-to-list
   'display-buffer-alist
   '("\\`\\*Ibuffer:.*\\*\\'"
