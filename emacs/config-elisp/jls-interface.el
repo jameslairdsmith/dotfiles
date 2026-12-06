@@ -80,6 +80,9 @@
      "text-scale"
      "wgrep"
      "treesit-inspect")))
+ ;; Use the configured layout even in modes for which Mini Echo provides a
+ ;; separate, much shorter buffer-specific rule (such as Magit and Dired).
+ (mini-echo-persistent-function #'ignore)
  (mini-echo-buffer-status-style 'both)
  (mini-echo-separator "  ")
  :custom-face
