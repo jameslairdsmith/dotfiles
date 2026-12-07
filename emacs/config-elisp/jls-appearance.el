@@ -32,8 +32,9 @@ Leave each font unchanged when no configured family is available."
       (let ((braille-font
              (font-spec :family jls/braille-font-family)))
         (when (find-font braille-font frame)
-          (set-fontset-font
-           nil '(#x2800 . #x28ff) braille-font frame 'prepend))))))
+          (set-fontset-font nil '(#x2800 . #x28ff) braille-font
+                            frame
+                            'prepend))))))
 
 ;; Set the initial font and size; theme application reapplies them below.
 (set-face-attribute 'default nil :height jls/default-font-height)
@@ -63,15 +64,21 @@ Leave each font unchanged when no configured family is available."
     (when (derived-mode-p 'prog-mode 'text-mode 'conf-mode)
       (display-fill-column-indicator-mode 1))))
 
-;; Add horizontal breathing room, except where line numbers already provide
-;; separation from the left edge.
+;; Add horizontal breathing room.  When line numbers are present, retain a
+;; narrow inner fringe for fold indicators between the numbers and buffer text.
 (setq-default left-margin-width 1)
 (setq-default right-margin-width 1)
 
 (defun jls/update-left-margin-for-line-numbers ()
-  "Hide left-side spacing when the current buffer displays line numbers."
-  (let ((margin-width (if display-line-numbers 0 1))
-        (fringe-width (if display-line-numbers 0 nil)))
+  "Adjust left-side spacing for the current line-number display."
+  (let ((margin-width
+         (if display-line-numbers
+             0
+           1))
+        (fringe-width
+         (if display-line-numbers
+             8
+           nil)))
     (setq-local left-margin-width margin-width)
     (setq-local left-fringe-width fringe-width)
     ;; The visible gap beside line numbers is the left fringe, rather than the
@@ -79,8 +86,9 @@ Leave each font unchanged when no configured family is available."
     ;; that display the buffer later, so also refresh existing windows.
     (dolist (window (get-buffer-window-list (current-buffer) nil t))
       (set-window-margins window margin-width right-margin-width)
-      (set-window-fringes
-       window fringe-width right-fringe-width fringes-outside-margins))))
+      (set-window-fringes window fringe-width
+                          right-fringe-width
+                          nil))))
 
 (add-hook
  'display-line-numbers-mode-hook

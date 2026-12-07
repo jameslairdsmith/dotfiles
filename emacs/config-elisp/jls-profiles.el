@@ -12,6 +12,7 @@
      jls-core
      jls-appearance
      jls-evil
+     jls-folding
      jls-formatting
      jls-pdf
      jls-editing-elisp

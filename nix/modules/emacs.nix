@@ -36,7 +36,11 @@ in
     extraPackages =
       epkgs:
       let
-        treesitGrammars = epkgs.treesit-grammars.with-grammars (grammars: [ grammars.tree-sitter-nix ]);
+        treesitGrammars = epkgs.treesit-grammars.with-grammars (grammars: [
+          grammars.tree-sitter-elisp
+          grammars.tree-sitter-nix
+          grammars.tree-sitter-r
+        ]);
         # Poppler 26.06.0 crashes while rendering on macOS because its GLib
         # page mutex is not initialised.  Remove this override once nixpkgs
         # provides Poppler 26.07.0 or newer.
@@ -105,6 +109,7 @@ in
       [
         treesitGrammars
         nix-ts-mode
+        treesit-fold
         elisp-autofmt
         dashboard
         doom-themes
