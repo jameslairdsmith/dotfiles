@@ -657,6 +657,16 @@
   (interactive)
   (jls/split-window-and-open 'right #'jls/open-extended-command))
 
+(defun jls/side-agent-left ()
+  "Start a new Pi Agent Shell session in a left side window."
+  (interactive)
+  (jls/open-in-side-window 'left #'jls/open-new-agent))
+
+(defun jls/side-agent-right ()
+  "Start a new Pi Agent Shell session in a right side window."
+  (interactive)
+  (jls/open-in-side-window 'right #'jls/open-new-agent))
+
 (defun jls/side-consult-buffer-left ()
   "Choose a buffer for a new left side window."
   (interactive)
@@ -908,6 +918,8 @@
   #'jls/split-command-right)
 
 (defvar-keymap jls/side-left-map
+  "a"
+  #'jls/side-agent-left
   "b"
   #'jls/side-project-buffer-left
   "B"
@@ -949,6 +961,8 @@
   #'jls/side-describe-variable-right)
 
 (defvar-keymap jls/side-right-map
+  "a"
+  #'jls/side-agent-right
   "b"
   #'jls/side-project-buffer-right
   "B"
