@@ -49,6 +49,7 @@ while `image-mode' retains the overlay's previous window restriction."
 (use-package
  pdf-tools
  :ensure nil
+ :demand t
  :mode ("\\.pdf\\'" . pdf-view-mode)
  :hook
  ((pdf-view-mode . evil-local-mode)
