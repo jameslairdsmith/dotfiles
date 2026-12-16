@@ -335,7 +335,8 @@
               (memq
                buffer
                (window-parameter nil 'jls/project-sidebar-buffers))))
-        (if-let ((window (jls/project-sidebar-window-for-buffer buffer)))
+        (if-let ((window
+                  (jls/project-sidebar-window-for-buffer buffer)))
             (progn
               (select-window window)
               (tab-line-select-tab-buffer buffer window)
@@ -459,6 +460,54 @@
     ('ibuffer-mode "Ibuffer")
     ('forge-topics-mode "Issues")
     (_ (tab-line-tab-name-buffer buffer buffers))))
+
+(defun jls/repair-project-sidebar (&optional frame workspace)
+  "Restore project sidebar tabs for WORKSPACE on FRAME."
+  (let* ((frame (or frame (selected-frame)))
+         (workspace
+          (or workspace
+              (with-selected-frame frame
+                (tabspaces--current-tab-name))))
+         (treemacs-buffer
+          (get-buffer (format " *Treemacs-Buffer-Tab %s" workspace)))
+         (ibuffer-buffer
+          (get-buffer (format "*Ibuffer:%s*" workspace)))
+         (window
+          (and treemacs-buffer
+               (get-buffer-window treemacs-buffer frame))))
+    (when (and (window-live-p window) (buffer-live-p ibuffer-buffer))
+      (let* ((existing
+              (seq-filter
+               #'buffer-live-p
+               (append
+                (window-parameter window 'jls/project-sidebar-buffers)
+                (window-parameter window 'tab-line-buffers))))
+             (required (list treemacs-buffer ibuffer-buffer))
+             (buffers
+              (append
+               required
+               (seq-remove
+                (lambda (buffer) (memq buffer required)) existing))))
+        (unless (jls/ibuffer-buffer-sets-equal-p
+                 buffers
+                 (window-parameter
+                  window 'jls/project-sidebar-buffers))
+          (set-window-parameter
+           window 'jls/project-sidebar-buffers buffers)
+          (set-window-parameter window 'tab-line-buffers buffers)
+          (set-window-parameter window 'tab-line-cache nil))
+        (dolist (buffer required)
+          (with-current-buffer buffer
+            (jls/configure-project-sidebar-buffer)))
+        (when (fboundp 'jls/set-window-tab-line-visibility)
+          (jls/set-window-tab-line-visibility window))
+        (force-mode-line-update t)))))
+
+(defun jls/repair-selected-project-sidebar (_old-tab new-tab)
+  "Restore sidebar tabs after selecting NEW-TAB from OLD-TAB."
+  (run-with-idle-timer 0 nil #'jls/repair-project-sidebar
+                       (selected-frame)
+                       (alist-get 'name new-tab)))
 
 (defun jls/configure-project-sidebar-buffer ()
   "Configure the current buffer to retain the project sidebar tab line."
@@ -637,13 +686,18 @@
  ;; Evil's state maps take precedence over the ordinary major-mode map for
  ;; mouse events, so bind these explicitly in Ibuffer's normal state too.
  (evil-define-key
-  'normal ibuffer-mode-map
-  [down-mouse-1] #'jls/ibuffer-mouse-select
-  [double-mouse-1] #'jls/ibuffer-mouse-activate)
+  'normal
+  ibuffer-mode-map
+  [down-mouse-1]
+  #'jls/ibuffer-mouse-select
+  [double-mouse-1]
+  #'jls/ibuffer-mouse-activate)
  (add-to-list
   'display-buffer-alist
   '("\\`\\*Ibuffer:.*\\*\\'"
     (jls/display-project-ibuffer-in-sidebar)))
+ (add-to-list
+  'window-persistent-parameters '(jls/project-sidebar-buffers . t))
  (advice-remove
   #'switch-to-buffer #'jls/switch-to-project-ibuffer-in-sidebar)
  (advice-add
@@ -660,7 +714,14 @@
   #'jls/ibuffer-preview-cleanup-unselected)
  (add-hook
   'window-selection-change-functions
-  #'jls/ibuffer-preview-cleanup-unselected))
+  #'jls/ibuffer-preview-cleanup-unselected)
+ (add-hook 'window-state-change-functions #'jls/repair-project-sidebar
+           95)
+ (add-hook
+  'tab-bar-tab-post-select-functions
+  #'jls/repair-selected-project-sidebar)
+ (dolist (frame (frame-list))
+   (jls/repair-project-sidebar frame)))
 
 (with-eval-after-load 'agent-shell
   (add-hook
