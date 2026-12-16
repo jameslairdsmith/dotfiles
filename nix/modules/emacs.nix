@@ -56,6 +56,33 @@ in
             input: if input.pname or "" == "poppler-glib" then popplerFixed else input
           ) old.buildInputs;
         });
+        pdfKeynav = epkgs.melpaBuild {
+          pname = "pdf-keynav";
+          version = "0-unstable-2022-11-20";
+          src = pkgs.fetchFromGitHub {
+            owner = "orgtre";
+            repo = "pdf-tools";
+            rev = "e9a4fb4059753fc3305241ea51e0e9c8f42a5047";
+            hash = "sha256-UeI7dpqNDsFvySwJxRLdvo/Lx7Oy9fIdF+c/GOBnPY8=";
+          };
+          files = ''("lisp/pdf-keynav.el")'';
+          # pdf-tools added the PAGE argument after pdf-keynav's last update.
+          postPatch = ''
+            substituteInPlace lisp/pdf-keynav.el \
+              --replace-fail ':width width))))' \
+              $':width width)\n     page)))' \
+              --replace-fail '(list (pdf-keynav-get-region-rpos))' \
+              '(list (pdf-view-current-page) (pdf-keynav-get-region-rpos))'
+          '';
+          packageRequires = [
+            pdfTools
+            epkgs.dash
+            epkgs.s
+          ];
+          # Requiring pdf-annot while byte-compiling starts epdfinfo, which
+          # cannot use Nix's non-existent sandbox home directory.
+          ignoreCompilationError = true;
+        };
         grease = epkgs.trivialBuild {
           pname = "grease";
           version = "0-unstable-2026-07-21";
@@ -143,6 +170,7 @@ in
         markdown-mode
         olivetti
         pdfTools
+        pdfKeynav
         vterm
         kkp
         eat
