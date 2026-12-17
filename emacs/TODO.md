@@ -191,6 +191,31 @@ the planned build-out, then enhancements and ideas.
       distracting: set `NO_ANIMATION=1` in the Emacs/vterm environment for a
       clean static display (trades animation for stability).
 
+## PDF keynav improvements
+
+- [ ] **Evil text-object selections** — add PDF equivalents of `viw`, `vis` and
+      `vip` using pdf-keynav's existing word, sentence and paragraph selection
+      commands.
+- [ ] **Exchange PDF selection endpoints** — bind `o` during an emulated visual
+      selection to `pdf-keynav-exchange-point-and-mark`.
+- [ ] **PDF visual-state indicator** — show `PDF VISUAL` in the mode line or
+      `mini-echo` while a pdf-keynav selection is active, since Evil itself
+      remains in normal state.
+- [ ] **More Evil-like `v` behaviour** — make the initial `v` select the current
+      character so that an immediate `y` is not empty, and define consistent
+      behaviour for a repeated `v`.
+- [ ] **Restore the previous PDF selection** — implement `gv` by retaining the
+      previous pdf-keynav point and mark.
+- [ ] **Improve PDF yanks** — report the number of copied characters, update
+      Evil's unnamed register as well as the Emacs kill ring, and verify macOS
+      clipboard integration.
+- [ ] **Toggle PDF cursor style** — add a convenient binding, such as `zc`, to
+      switch between the rendered character cursor and the faster mouse-pointer
+      cursor.
+- [ ] **Reduce rendered-cursor latency** — investigate suppressing page renders
+      during repeated movement and rendering the cursor after a short idle
+      delay, without reintroducing cursor or selection flashing.
+
 ## Housekeeping
 
 - [ ] Ensure every elisp file has the `lexical-binding: t` header.
