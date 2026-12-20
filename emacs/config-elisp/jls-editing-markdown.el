@@ -1,9 +1,16 @@
 ;;; jls-editing-markdown.el --- Markdown editing configuration -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Use Markdown mode for Markdown, R Markdown, and Quarto documents.
+;; Keep Markdown Modern available for experimentation, but use markdown-mode
+;; for Markdown, R Markdown, and Quarto documents for now.
 
 ;;; Code:
+
+(use-package
+ markdown-modern
+ :ensure nil
+ :disabled t
+ :mode ("\\.md\\'" . markdown-modern-mode))
 
 (use-package
  markdown-mode

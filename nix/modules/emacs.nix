@@ -38,6 +38,8 @@ in
       let
         treesitGrammars = epkgs.treesit-grammars.with-grammars (grammars: [
           grammars.tree-sitter-elisp
+          grammars.tree-sitter-markdown
+          grammars.tree-sitter-markdown-inline
           grammars.tree-sitter-nix
           grammars.tree-sitter-r
         ]);
@@ -82,6 +84,17 @@ in
           # Requiring pdf-annot while byte-compiling starts epdfinfo, which
           # cannot use Nix's non-existent sandbox home directory.
           ignoreCompilationError = true;
+        };
+        markdownModern = epkgs.trivialBuild {
+          pname = "markdown-modern";
+          version = "2.2.0-unstable-2026-11-30";
+          src = pkgs.fetchFromGitHub {
+            owner = "rjprins";
+            repo = "markdown-modern";
+            rev = "545b7023e8d9008dfac1a61ea37dc40bff6994aa";
+            hash = "sha256-zv0R3xBVx1gg097o4O8R9seWinS+EGv67qvLvodpNvg=";
+          };
+          sourceRoot = "source/lisp";
         };
         grease = epkgs.trivialBuild {
           pname = "grease";
@@ -168,6 +181,7 @@ in
         gptel
         gptel-magit
         markdown-mode
+        markdownModern
         olivetti
         pdfTools
         pdfKeynav
