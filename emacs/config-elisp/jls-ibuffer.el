@@ -461,6 +461,17 @@
     ('forge-topics-mode "Issues")
     (_ (tab-line-tab-name-buffer buffer buffers))))
 
+(defun jls/project-sidebar-forge-buffer (workspace)
+  "Return the live Forge sidebar buffer belonging to WORKSPACE."
+  (when-let ((root (car (rassoc workspace tabspaces-project-tab-map))))
+    (setq root (file-truename (expand-file-name root)))
+    (seq-find
+     (lambda (buffer)
+       (with-current-buffer buffer
+         (and (bound-and-true-p jls/forge-sidebar-mode)
+              (equal (file-truename default-directory) root))))
+     (buffer-list))))
+
 (defun jls/repair-project-sidebar (&optional frame workspace)
   "Restore project sidebar tabs for WORKSPACE on FRAME."
   (let* ((frame (or frame (selected-frame)))
@@ -482,7 +493,13 @@
                (append
                 (window-parameter window 'jls/project-sidebar-buffers)
                 (window-parameter window 'tab-line-buffers))))
-             (required (list treemacs-buffer ibuffer-buffer))
+             (required
+              (delq
+               nil
+               (list
+                treemacs-buffer
+                ibuffer-buffer
+                (jls/project-sidebar-forge-buffer workspace))))
              (buffers
               (append
                required
@@ -697,7 +714,7 @@
   '("\\`\\*Ibuffer:.*\\*\\'"
     (jls/display-project-ibuffer-in-sidebar)))
  (add-to-list
-  'window-persistent-parameters '(jls/project-sidebar-buffers . t))
+  'window-persistent-parameters '(jls/project-sidebar-buffers . writable))
  (advice-remove
   #'switch-to-buffer #'jls/switch-to-project-ibuffer-in-sidebar)
  (advice-add
@@ -715,8 +732,6 @@
  (add-hook
   'window-selection-change-functions
   #'jls/ibuffer-preview-cleanup-unselected)
- (add-hook 'window-state-change-functions #'jls/repair-project-sidebar
-           95)
  (add-hook
   'tab-bar-tab-post-select-functions
   #'jls/repair-selected-project-sidebar)
