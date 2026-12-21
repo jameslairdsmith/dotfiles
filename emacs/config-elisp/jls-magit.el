@@ -112,6 +112,19 @@ With a prefix argument, retain `magit-status' standard prompting behaviour."
       (call-interactively #'magit-status))))
 
 (use-package
+ diff-hl
+ :ensure nil
+ :demand t
+ :custom
+ (diff-hl-side 'right)
+ (diff-hl-show-staged-changes nil)
+ (diff-hl-highlight-reference-function nil)
+ :config
+ (require 'diff-hl-flydiff)
+ (global-diff-hl-mode 1)
+ (diff-hl-flydiff-mode 1))
+
+(use-package
  magit
  :ensure nil
  :commands magit-status

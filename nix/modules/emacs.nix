@@ -177,6 +177,7 @@ in
         evil-collection
         ess
         magit
+        diff-hl
         forge
         gptel
         gptel-magit
